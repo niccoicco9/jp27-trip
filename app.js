@@ -29,7 +29,7 @@
     }).catch(() => {});
   }
 
-  const APP_VERSION = 228;   // aggiornare insieme a VERSION in sw.js
+  const APP_VERSION = 229;   // aggiornare insieme a VERSION in sw.js
   const T = window.TRIP;
   const FOTO = window.FOTO || {};
   const isPhotoUrl = u => typeof u === "string" && /^https:\/\/(lh3\.googleusercontent\.com|(thumb|upload)\.wikimedia\.org)\/[^"'()\s\\]+$/.test(u);
@@ -2464,7 +2464,7 @@
 
   const phraseRow = ([jp, ro, it], id) => `<div class="phrase" data-jp="${esc(jp)}" data-it="${esc(it)}" data-ro="${esc(ro)}"><div class="grow"><div class="jp">${esc(jp)}</div>${ro ? `<div class="ro">${esc(ro)}</div>` : ""}<div class="it">${esc(it)}</div></div>${typeof id === "string" ? `<button class="iconbtn" data-editf="${esc(id)}" aria-label="Modifica">${icon("Pencil")}</button>` : ""}<button class="iconbtn" data-speak aria-label="Ascolta">${icon("Volume2")}</button></div>`;
   // frasi aggiunte da voi: stanno in fondo alla loro categoria, dopo quelle dell'app; senza categoria (o con una che non c'è) in "Le nostre"
-  const NOSTRE = "Le nostre";
+  const NOSTRE = "Le nostre", JP_RE = /[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/;
   const catFrase = c => FRASI.some(g => g.cat === c) ? c : NOSTRE;
   const frasiDi = cat => lists.frasi.filter(f => catFrase(f.cat) === cat).sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)));
   const myPhraseRow = f => phraseRow([f.jp, f.ro, f.it], f.id);
@@ -2476,13 +2476,27 @@
       showBig(el.dataset.jp, `${el.dataset.ro ? `<span style="color:var(--shu);font-weight:700">${esc(el.dataset.ro)}</span><br>` : ""}${esc(el.dataset.it)}`, true);
     });
   }
+  // ricerca: italiano, giapponese, pronuncia e categoria. Le vocali lunghe si trovano comunque le si scriva
+  // (arigatō, arigato, arigatou) e la punteggiatura non conta
+  const corte = t => fold(t).replace(/o[ou]/g, "o").replace(/uu/g, "u");
+  const fraseOk = ([jp, ro, it], cat, q) => { const w = q.replace(/[?!？！。、,;:…"«»]/g, " "); return matches([it, jp, ro, cat].join(" "), w) || matches(corte(ro), corte(w)); };
   function renderFrasi(back) {
-    const mie = frasiDi(NOSTRE);
+    const q0 = $("#view #fq")?.value || "";   // ridisegno sul posto (es. dopo una modifica): la ricerca resta
     view.innerHTML = `${back}<div class="between"><h2>Frasi utili</h2><button class="btn small primary" id="addf" data-top>${icon("Plus")} Aggiungi</button></div><p class="lead">Tocca ${icon("Volume2")} per ascoltare. Tocca la frase per mostrarla a schermo intero.</p>
-      ${mie.length ? `<div class="card"><h3 style="margin-top:0">${NOSTRE}</h3>${mie.map(myPhraseRow).join("")}</div>` : ""}
-      ${FRASI.map(g => `<div class="card"><h3 style="margin-top:0">${g.cat}</h3>${g.items.map(phraseRow).join("")}${frasiDi(g.cat).map(myPhraseRow).join("")}</div>`).join("")}`;
+      <div class="searchbox" style="margin-bottom:var(--sp-3)">${icon("Search")}<input type="search" id="fq" placeholder="Cerca bagno, conto, arigatō…" value="${esc(q0)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div id="flist"></div>`;
     $("#addf").onclick = () => editFrase({});
-    bindPhrases();
+    const draw = () => {
+      const q = $("#fq").value.trim();
+      $("#flist").innerHTML = [{ cat: NOSTRE, items: [] }, ...FRASI].map(g => {
+        const rows = g.items.filter(x => !q || fraseOk(x, g.cat, q)).map(x => phraseRow(x)).concat(frasiDi(g.cat).filter(f => !q || fraseOk([f.jp, f.ro, f.it], g.cat, q)).map(myPhraseRow));
+        return rows.length ? `<div class="card"><h3 style="margin-top:0">${g.cat}</h3>${rows.join("")}</div>` : "";
+      }).join("") || `<div class="empty">Nessuna frase trovata per «${esc(q)}».<br><button class="btn small primary" id="addfq" style="margin-top:10px">${icon("Plus")} Aggiungila</button></div>`;
+      $("#addfq")?.addEventListener("click", () => editFrase(JP_RE.test(q) ? { jp: q } : { it: q }));
+      bindPhrases();
+    };
+    $("#fq").oninput = draw;
+    draw();
   }
   function editFrase(f) {
     const isNew = !f.id, cat0 = isNew ? NOSTRE : catFrase(f.cat); let cat = cat0;
@@ -2506,7 +2520,7 @@
         const it = v("f-it"), jp = v("f-jp"), ro = v("f-ro");
         if (!it) return toast("Scrivi la frase in italiano");
         if (!jp) return toast("Scrivi il testo giapponese");
-        if (!/[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/.test(jp)) return toast("In «Giapponese» servono i caratteri giapponesi: la lettura va in «Pronuncia»");
+        if (!JP_RE.test(jp)) return toast("In «Giapponese» servono i caratteri giapponesi: la lettura va in «Pronuncia»");
         if (FRASI.some(g => g.items.some(x => x[0] === jp)) || lists.frasi.some(x => x.id !== f.id && x.jp === jp)) return toast("Questa frase c'è già");
         let item = { id: "f" + uid(), it, jp, ro, cat, da: me || "", ts: Date.now() };
         if (!isNew) {
@@ -2520,7 +2534,8 @@
           if (ro !== f.ro) item.ro = ro;
           if (cat !== cat0) item.cat = cat;
         }
-        putItem("frasi", item); closeSheet(); rerender(); toast(isNew ? "Frase aggiunta ✓" : "Salvato ✓");
+        putItem("frasi", item); if (isNew && $("#view #fq")) $("#fq").value = "";   // la frase nuova si vede anche se si stava cercando altro
+        closeSheet(); rerender(); toast(isNew ? "Frase aggiunta ✓" : "Salvato ✓");
       };
       $("#f-del", el)?.addEventListener("click", () => {
         const old = lists.frasi.find(x => x.id === f.id);
