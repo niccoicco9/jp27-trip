@@ -29,7 +29,7 @@
     }).catch(() => {});
   }
 
-  const APP_VERSION = 227;   // aggiornare insieme a VERSION in sw.js
+  const APP_VERSION = 228;   // aggiornare insieme a VERSION in sw.js
   const T = window.TRIP;
   const FOTO = window.FOTO || {};
   const isPhotoUrl = u => typeof u === "string" && /^https:\/\/(lh3\.googleusercontent\.com|(thumb|upload)\.wikimedia\.org)\/[^"'()\s\\]+$/.test(u);
@@ -110,6 +110,9 @@
         return out;
       }
       if (name === "categorie") return str(x.n) ? { ...x, n: str(x.n).slice(0, 24), e: oneEmo(x.e), col: /^#[0-9a-f]{6}$/i.test(x.col) ? x.col : "#8a6d4b" } : null;
+      // frasi vostre: senza italiano o giapponese non c'è niente da mostrare; una categoria che non c'è vale "Le nostre"
+      if (name === "frasi") { const txt = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "", it = txt(x.it, 120), jp = txt(x.jp, 120);
+        return it && jp ? { ...x, it, jp, ro: txt(x.ro, 160), cat: txt(x.cat, 40), ts: +x.ts || 0 } : null; }
       if (name === "prenotazioni") {
         // testi: un numero o un oggetto arrivato da una versione vecchia diventa testo (o niente), così ordinare per ora non si rompe
         const txt = v => typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
@@ -314,7 +317,7 @@
 
   // ——— salvataggio + sync ———
   // Spese e prenotazioni: una voce per documento, in cache locale per l'avvio offline.
-  const lists = { spese: cleanList("spese", LS.get("spese", [])), prenotazioni: cleanList("prenotazioni", LS.get("prenotazioni", [])), luoghi: cleanList("luoghi", LS.get("luoghi", [])), categorie: cleanList("categorie", LS.get("categorie", [])), allegati: cleanList("allegati", LS.get("allegati", [])) };
+  const lists = { spese: cleanList("spese", LS.get("spese", [])), prenotazioni: cleanList("prenotazioni", LS.get("prenotazioni", [])), luoghi: cleanList("luoghi", LS.get("luoghi", [])), categorie: cleanList("categorie", LS.get("categorie", [])), allegati: cleanList("allegati", LS.get("allegati", [])), frasi: cleanList("frasi", LS.get("frasi", [])) };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   // questo telefono (resta anche cambiando nome o codice): due telefoni con lo stesso nome (iPhone e iPad di Niccolò)
   // non devono credere "proprio" quello che sta facendo l'altro. Le voci vecchie senza "dev" valgono per nome
@@ -383,7 +386,7 @@
   };
   // dati condivisi salvati qui (programma, liste, coda di riserva...): appartengono al viaggio di dataCode. Entrando con un
   // codice diverso si tolgono, così non si vedono (né si rimandano) come se fossero del viaggio nuovo finché non arriva il suo
-  const TRIP_KEYS = ["plan", "booked", "lastEdit", "spese", "prenotazioni", "luoghi", "categorie", "allegati", "syncBase", "joinBase", "outbox", "docUp", "docOrphan", "docGone", "notifyQ", "dataCode"];
+  const TRIP_KEYS = ["plan", "booked", "lastEdit", "spese", "prenotazioni", "luoghi", "categorie", "allegati", "frasi", "syncBase", "joinBase", "outbox", "docUp", "docOrphan", "docGone", "notifyQ", "dataCode"];
   const forgetTrip = () => { for (const k of TRIP_KEYS) try { localStorage.removeItem("jp27:" + k); } catch {} };
   // telefono con il codice che non ha mai letto i dati dal server, aperto offline: programma e prenotazioni vuoti
   // non vuol dire che non ci siano (non ancora arrivati)
@@ -681,10 +684,10 @@
     if (localStorage.getItem("jp27:syncBase") || localStorage.getItem("jp27:joinBase")) return true;
     const c = code, days = Object.values(plan).filter(d => d.i?.length || d.l || d.n);
     const tappe = days.reduce((a, d) => a + (d.i?.length || 0), 0);
-    const own = Object.fromEntries(["luoghi", "allegati", "categorie"].map(n => [n, lists[n].filter(x => x.at == null)]));   // "at": dal server
+    const own = Object.fromEntries(["luoghi", "allegati", "categorie", "frasi"].map(n => [n, lists[n].filter(x => x.at == null)]));   // "at": dal server
     const parts = [tappe ? `${nOf(tappe, "tappa", "tappe")} in ${nOf(days.length, "giorno", "giorni")}` : days.length ? nOf(days.length, "giorno con titolo o note", "giorni con titolo o note") : "",
       booked.size ? nOf(booked.size, "spunta «prenotato»", "spunte «prenotato»") : "", own.luoghi.length ? nOf(own.luoghi.length, "luogo", "luoghi") : "",
-      own.allegati.length ? nOf(own.allegati.length, "foglio", "fogli") : "", own.categorie.length ? nOf(own.categorie.length, "categoria", "categorie") : ""].filter(Boolean);
+      own.allegati.length ? nOf(own.allegati.length, "foglio", "fogli") : "", own.categorie.length ? nOf(own.categorie.length, "categoria", "categorie") : "", own.frasi.length ? nOf(own.frasi.length, "frase", "frasi") : ""].filter(Boolean);
     let yes = false;
     if (parts.length) {
       yes = await ask({ title: "Aggiungo quello che hai fatto qui?", text: `Prima del codice, su questo telefono hai aggiunto ${parts.join(", ")}. Si aggiunge al viaggio condiviso, senza cancellare niente degli altri. Se no, resta solo quello condiviso.`, ok: "Aggiungi", no: "No" });
@@ -2445,7 +2448,7 @@
     if (sub === "sos") {
       view.innerHTML = `${back}<h2>Emergenze</h2><p class="lead">Tocca per chiamare.</p>
         ${CONTATTI.map(c => `<a class="card contact" href="tel:${c.n.replace(/\s/g, "")}" style="text-decoration:none;color:inherit"><span class="ic">${icon("Phone")}</span><div class="grow"><b>${c.t}</b><div style="color:var(--shu);font-weight:800;font-variant-numeric:tabular-nums">${c.n}</div><div class="muted small">${c.d}</div></div>${icon("ChevronRight")}</a>`).join("")}
-        <div class="card"><h3 style="margin-top:0">Frasi rapide</h3>${FRASI.find(f => f.cat === "Emergenza").items.map(phraseRow).join("")}</div>
+        <div class="card"><h3 style="margin-top:0">Frasi rapide</h3>${FRASI.find(f => f.cat === "Emergenza").items.map(phraseRow).join("")}${frasiDi("Emergenza").map(myPhraseRow).join("")}</div>
         <p class="muted small">Prima di partire registratevi su <a href="https://www.dovesiamonelmondo.it" target="_blank" rel="noopener">Dove siamo nel mondo</a> (Farnesina). Verificate i numeri prima del viaggio.</p>`;
       bindPhrases(); return;
     }
@@ -2459,17 +2462,73 @@
     go("#utility");
   }
 
-  const phraseRow = ([jp, ro, it]) => `<div class="phrase" data-jp="${esc(jp)}" data-it="${esc(it)}" data-ro="${esc(ro)}"><div class="grow"><div class="jp">${esc(jp)}</div><div class="ro">${esc(ro)}</div><div class="it">${esc(it)}</div></div><button class="iconbtn" data-speak aria-label="Ascolta">${icon("Volume2")}</button></div>`;
+  const phraseRow = ([jp, ro, it], id) => `<div class="phrase" data-jp="${esc(jp)}" data-it="${esc(it)}" data-ro="${esc(ro)}"><div class="grow"><div class="jp">${esc(jp)}</div>${ro ? `<div class="ro">${esc(ro)}</div>` : ""}<div class="it">${esc(it)}</div></div>${typeof id === "string" ? `<button class="iconbtn" data-editf="${esc(id)}" aria-label="Modifica">${icon("Pencil")}</button>` : ""}<button class="iconbtn" data-speak aria-label="Ascolta">${icon("Volume2")}</button></div>`;
+  // frasi aggiunte da voi: stanno in fondo alla loro categoria, dopo quelle dell'app; senza categoria (o con una che non c'è) in "Le nostre"
+  const NOSTRE = "Le nostre";
+  const catFrase = c => FRASI.some(g => g.cat === c) ? c : NOSTRE;
+  const frasiDi = cat => lists.frasi.filter(f => catFrase(f.cat) === cat).sort((a, b) => a.ts - b.ts || String(a.id).localeCompare(String(b.id)));
+  const myPhraseRow = f => phraseRow([f.jp, f.ro, f.it], f.id);
   function bindPhrases() {
     $$(".phrase").forEach(el => el.onclick = e => {
       if (e.target.closest("[data-speak]")) return speak(el.dataset.jp);
-      showBig(el.dataset.jp, `<span style="color:var(--shu);font-weight:700">${esc(el.dataset.ro)}</span><br>${esc(el.dataset.it)}`, true);
+      const ed = e.target.closest("[data-editf]");
+      if (ed) { const f = lists.frasi.find(x => x.id === ed.dataset.editf); if (f) editFrase(f); return; }
+      showBig(el.dataset.jp, `${el.dataset.ro ? `<span style="color:var(--shu);font-weight:700">${esc(el.dataset.ro)}</span><br>` : ""}${esc(el.dataset.it)}`, true);
     });
   }
   function renderFrasi(back) {
-    view.innerHTML = `${back}<h2>Frasi utili</h2><p class="lead">Tocca ${icon("Volume2")} per ascoltare. Tocca la frase per mostrarla a schermo intero.</p>
-      ${FRASI.map(g => `<div class="card"><h3 style="margin-top:0">${g.cat}</h3>${g.items.map(phraseRow).join("")}</div>`).join("")}`;
+    const mie = frasiDi(NOSTRE);
+    view.innerHTML = `${back}<div class="between"><h2>Frasi utili</h2><button class="btn small primary" id="addf" data-top>${icon("Plus")} Aggiungi</button></div><p class="lead">Tocca ${icon("Volume2")} per ascoltare. Tocca la frase per mostrarla a schermo intero.</p>
+      ${mie.length ? `<div class="card"><h3 style="margin-top:0">${NOSTRE}</h3>${mie.map(myPhraseRow).join("")}</div>` : ""}
+      ${FRASI.map(g => `<div class="card"><h3 style="margin-top:0">${g.cat}</h3>${g.items.map(phraseRow).join("")}${frasiDi(g.cat).map(myPhraseRow).join("")}</div>`).join("")}`;
+    $("#addf").onclick = () => editFrase({});
     bindPhrases();
+  }
+  function editFrase(f) {
+    const isNew = !f.id, cat0 = isNew ? NOSTRE : catFrase(f.cat); let cat = cat0;
+    openSheet(`<div class="ttl"><span class="pic" style="--c:#2b4c7e">${icon("Languages")}</span><h2>${isNew ? "Nuova frase" : "Modifica frase"}</h2></div>
+      <label class="fl"><span>Italiano</span><input id="f-it" value="${esc(f.it || "")}" placeholder="es. Possiamo avere due piatti?" autocomplete="off" maxlength="120"></label>
+      <p class="small" style="margin:-4px 0 12px"><a href="https://translate.google.com/?sl=it&tl=ja&op=translate" id="f-tr" target="_blank" rel="noopener">${icon("ExternalLink")} Apri in Google Traduttore</a></p>
+      <label class="fl"><span>Giapponese</span><input id="f-jp" lang="ja" value="${esc(f.jp || "")}" placeholder="Incolla qui il testo giapponese" autocomplete="off" autocapitalize="off" maxlength="120"></label>
+      <label class="fl"><span>Pronuncia (facoltativa)</span><input id="f-ro" value="${esc(f.ro || "")}" placeholder="es. arigatō gozaimasu" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="160"></label>
+      <div class="fl"><span>Categoria</span><div class="chips" style="margin:0;padding:0;flex-wrap:wrap">${[NOSTRE, ...FRASI.map(g => g.cat)].map(c => `<button class="chip" data-fcat="${esc(c)}">${esc(c)}</button>`).join("")}</div></div><i id="f-st" hidden></i>
+      <button class="btn small" id="f-say" style="margin-bottom:14px">${icon("Volume2")} Prova l'audio</button>
+      <div class="btns">${isNew ? `<button class="btn" data-close>Annulla</button>` : `<button class="btn" id="f-del" style="color:var(--shu)">${icon("Trash2")} Elimina</button>`}<button class="btn primary" id="f-save">Salva</button></div>
+    `, el => {
+      const v = id => $("#" + id, el).value.replace(/\s+/g, " ").trim();
+      const draw = () => { $$("[data-fcat]", el).forEach(b => b.classList.toggle("on", b.dataset.fcat === cat)); $("#f-st", el).dataset.unsaved = cat; };
+      draw();
+      $$("[data-fcat]", el).forEach(b => b.onclick = () => { cat = b.dataset.fcat; draw(); });
+      $("#f-tr", el).addEventListener("click", e => { e.currentTarget.href = "https://translate.google.com/?sl=it&tl=ja&op=translate&text=" + encodeURIComponent(v("f-it")); });
+      $("#f-say", el).onclick = () => v("f-jp") ? speak(v("f-jp")) : toast("Scrivi prima il testo giapponese");
+      $("#f-save", el).onclick = async () => {
+        if (!sheetOpen()) return;   // già salvata: la scheda si sta chiudendo
+        const it = v("f-it"), jp = v("f-jp"), ro = v("f-ro");
+        if (!it) return toast("Scrivi la frase in italiano");
+        if (!jp) return toast("Scrivi il testo giapponese");
+        if (!/[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]/.test(jp)) return toast("In «Giapponese» servono i caratteri giapponesi: la lettura va in «Pronuncia»");
+        if (FRASI.some(g => g.items.some(x => x[0] === jp)) || lists.frasi.some(x => x.id !== f.id && x.jp === jp)) return toast("Questa frase c'è già");
+        let item = { id: "f" + uid(), it, jp, ro, cat, da: me || "", ts: Date.now() };
+        if (!isNew) {
+          const cur = lists.frasi.find(x => x.id === f.id);
+          // intanto un altro l'ha eliminata: si chiede prima di rimetterla
+          if (!cur && !(await ask({ title: "Intanto è stata eliminata", text: `Qualcun altro ha eliminato "${f.it}" mentre la modificavi. Vuoi rimetterla, con le tue modifiche?`, ok: "Rimetti", icon: "RotateCcw" }))) { closeSheet(); rerender(); return; }
+          // si parte dalla frase com'è adesso: si scrivono solo i campi cambiati qui
+          item = { ...(cur || f) };
+          if (it !== f.it) item.it = it;
+          if (jp !== f.jp) item.jp = jp;
+          if (ro !== f.ro) item.ro = ro;
+          if (cat !== cat0) item.cat = cat;
+        }
+        putItem("frasi", item); closeSheet(); rerender(); toast(isNew ? "Frase aggiunta ✓" : "Salvato ✓");
+      };
+      $("#f-del", el)?.addEventListener("click", () => {
+        const old = lists.frasi.find(x => x.id === f.id);
+        if (old) delItem("frasi", f.id);
+        closeSheet(); rerender();
+        if (old) toast("Frase eliminata", () => { putItem("frasi", old, true); rerender(); });
+      });
+    });
   }
 
   function renderYen(back) {
@@ -4372,6 +4431,7 @@
     plan = cleanPlan(b.plan); booked = new Set(Array.isArray(b.booked) ? b.booked : []);
     savePlan();
     for (const name of B.RESTORE_LISTS) {
+      if (name === "frasi" && !Array.isArray(b.lists.frasi)) continue;   // backup di prima della v228: le frasi restano
       const next = cleanList(name, b.lists[name] || []), ids = new Set(next.map(x => x.id)), now = new Map(lists[name].map(x => [x.id, x]));
       if (name === "spese") {   // le spese che il backup non ha finiscono nel cestino, non spariscono
         const t = Date.now(), del = { by: me || "?", t, backup: true };
@@ -4406,7 +4466,7 @@
     mergeCustom();
   }
   const nOf = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const backupTxt = k => `${nOf(k.tappe, "tappa", "tappe")} in ${nOf(k.giorni, "giorno", "giorni")} · ${nOf(k.spese, "spesa", "spese")} · ${nOf(k.prenotazioni, "prenotazione", "prenotazioni")} · ${nOf(k.luoghi, "luogo aggiunto", "luoghi aggiunti")}`;
+  const backupTxt = k => `${nOf(k.tappe, "tappa", "tappe")} in ${nOf(k.giorni, "giorno", "giorni")} · ${nOf(k.spese, "spesa", "spese")} · ${nOf(k.prenotazioni, "prenotazione", "prenotazioni")} · ${nOf(k.luoghi, "luogo aggiunto", "luoghi aggiunti")}${k.frasi ? " · " + nOf(k.frasi, "frase vostra", "frasi vostre") : ""}`;
   async function openBackup() {
     let B; try { B = await import("./backup.js"); } catch { return toast("Backup non disponibile: riapri l'app con la rete"); }
     const now = () => B.snapshot({ plan, booked, lists, by: me, app: APP_VERSION }), c = B.counts(now());

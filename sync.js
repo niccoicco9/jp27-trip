@@ -2,7 +2,7 @@
 // Tutto vive sotto viaggi/{codice}: il codice segreto non è nel codice pubblico,
 // e le regole di Firestore permettono l'accesso solo a quel percorso.
 // - documento principale: programma dei giorni + prenotazioni spuntate (merge per campo)
-// - sottoraccolte "spese", "prenotazioni", "luoghi", "categorie" e "allegati": un documento per voce, così più persone
+// - sottoraccolte "spese", "prenotazioni", "luoghi", "categorie", "allegati" e "frasi": un documento per voce, così più persone
 //   possono aggiungere insieme senza sovrascriversi.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
@@ -10,7 +10,7 @@ import {
   FieldPath, arrayUnion, arrayRemove, deleteField, disableNetwork, enableNetwork, terminate, clearIndexedDbPersistence, getDoc, getDocFromServer, Bytes,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-export const LISTS = ["spese", "prenotazioni", "luoghi", "categorie", "allegati"];
+export const LISTS = ["spese", "prenotazioni", "luoghi", "categorie", "allegati", "frasi"];
 
 // memory: true riparte senza la copia su disco (se l'IndexedDB di Safari si è rotto, capita su iOS)
 export function start(config, code, h, { memory = false } = {}) {
@@ -49,7 +49,9 @@ export function start(config, code, h, { memory = false } = {}) {
         // null = ancora in coda qui; w = codice dell'ultima scrittura, at = sua ora sul server
         h.server?.(name, new Map(snap.docs.map(d => [d.id, d.metadata.hasPendingWrites ? null : { w: d.get("w"), at: d.get("at") ?? 0 }])));
       }
-    }, fail));
+    // frasi (aggiunte dopo): se le regole non permettessero questa raccolta restano solo su questo telefono, senza
+    // fermare e riavviare di continuo la sincronizzazione di tutto il resto. Il codice sbagliato lo segnalano le altre letture
+    }, err => name === "frasi" && err?.code === "permission-denied" ? console.warn("Frasi non condivise:", err.message || err) : fail(err)));
   }
 
   // Aggiorna solo quello che è cambiato, tappa per tappa (days: operazioni di app.js › dayOps) e spunta per spunta:

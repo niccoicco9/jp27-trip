@@ -3,8 +3,8 @@
 export const KIND = "jp27-backup", V = 1;
 // liste salvate una voce per documento; i documenti allegati (foto di biglietti e passaporti) restano fuori:
 // nel backup c'è solo il loro elenco, le immagini sono troppo pesanti
-export const LISTS = ["spese", "prenotazioni", "luoghi", "categorie", "allegati"];
-export const RESTORE_LISTS = ["spese", "prenotazioni", "luoghi", "categorie"];
+export const LISTS = ["spese", "prenotazioni", "luoghi", "categorie", "allegati", "frasi"];
+export const RESTORE_LISTS = ["spese", "prenotazioni", "luoghi", "categorie", "frasi"];
 
 const SPESE = { cibo: "Cibo", trasporti: "Trasporti", alloggio: "Alloggio", attivita: "Attività", shopping: "Shopping", altro: "Altro", rimborso: "Rimborso" };
 const PREN = { hotel: "Hotel", volo: "Volo", treno: "Treno", biglietto: "Biglietto", altro: "Altro" };
@@ -29,12 +29,14 @@ export function readBackup(text) {
   // voci rovinate (vuote, senza codice, scritte a mano o da una versione vecchia) si scartano: le altre entrano
   const ok = x => x && typeof x === "object" && !Array.isArray(x) && typeof x.id === "string" && /^[^/]{1,200}$/.test(x.id) && !/^__.*__$/.test(x.id) && x.id !== "." && x.id !== "..";
   const lists = Object.fromEntries(LISTS.map(n => [n, (b.lists[n] || []).filter(ok)]));
+  // backup fatto prima delle frasi vostre (v228): non dice niente su di loro, quindi il ripristino non le tocca
+  if (!Array.isArray(b.lists.frasi)) delete lists.frasi;
   const plan = b.plan && !Array.isArray(b.plan) ? b.plan : {};
   return { b: { ...b, plan, lists, booked: Array.isArray(b.booked) ? b.booked.filter(x => typeof x === "string") : [] } };
 }
 const tappeDi = d => Array.isArray(d?.i) ? d.i.length : 0;
 export const counts = b => ({ giorni: Object.values(b.plan || {}).filter(tappeDi).length, tappe: Object.values(b.plan || {}).reduce((a, d) => a + tappeDi(d), 0),
-  spese: (b.lists.spese || []).filter(s => !(s.del && typeof s.del === "object") && +s.importo > 0 && +s.importo < 1e9).length, prenotazioni: (b.lists.prenotazioni || []).length, luoghi: (b.lists.luoghi || []).filter(x => !x.edit && !x.hide).length });
+  spese: (b.lists.spese || []).filter(s => !(s.del && typeof s.del === "object") && +s.importo > 0 && +s.importo < 1e9).length, prenotazioni: (b.lists.prenotazioni || []).length, luoghi: (b.lists.luoghi || []).filter(x => !x.edit && !x.hide).length, frasi: (b.lists.frasi || []).length });
 
 // ——— tabelle ———
 // info: { days: ["2027-02-21", …], luoghi: { id: luogo di Wanderlog com'era (n, jp, z, c, lat, lng, d, dur, eur, pren, chiuso, note, out) },
@@ -146,12 +148,15 @@ export function tables(b, info) {
   const docs = [["Documento", "Prenotazione", "Pagine"]];
   for (const a of b.lists.allegati || []) docs.push([a.nome || "Documento", pTit[a.pren] || (/^fogli:/.test(a.pren) ? "I miei fogli di " + String(a.pren).slice(6) : ""), +a.pagine || 0]);
 
+  const frasi = [["Italiano", "Giapponese", "Pronuncia", "Categoria", "Aggiunta da"]];
+  for (const f of b.lists.frasi || []) if (f && typeof f === "object") frasi.push([f.it || "", f.jp || "", f.ro || "", f.cat || "Le nostre", f.da || f.by || ""]);
+
   const c = counts(b), when = new Date(b.creato);
   const info0 = [["Backup del viaggio", ""], ["Creato il", when.toLocaleString("it-IT", { timeZone: "Europe/Rome" })], ["Da", b.da || ""], ["Versione app", b.app || ""],
     ["Giorni con tappe", c.giorni], ["Tappe", c.tappe], ["Spese", c.spese], ["Spese eliminate (nel cestino)", allSp.filter(s => s.del).length], ["Prenotazioni", c.prenotazioni], ["Luoghi (senza gli scartati)", all.filter(p => !p.out).length], ["di cui aggiunti da voi", c.luoghi], ["", ""],
     ...contiRows(allSp, info), ["", ""],
     ["Per ripristinare", "nell'app: Utility › Backup › Ripristina, scegliendo il file .json di questo backup"]];
-  return [{ name: "Info", rows: info0 }, { name: "Programma", rows: prog }, { name: "Spese", rows: spese }, { name: "Spese eliminate", rows: cestino }, { name: "Storia spese", rows: storia }, { name: "Prenotazioni", rows: pren }, { name: "Luoghi", rows: luoghi }, { name: "Documenti", rows: docs }, { name: "Da prenotare", rows: prenota }];
+  return [{ name: "Info", rows: info0 }, { name: "Programma", rows: prog }, { name: "Spese", rows: spese }, { name: "Spese eliminate", rows: cestino }, { name: "Storia spese", rows: storia }, { name: "Prenotazioni", rows: pren }, { name: "Luoghi", rows: luoghi }, { name: "Documenti", rows: docs }, { name: "Da prenotare", rows: prenota }, { name: "Frasi", rows: frasi }];
 }
 
 // conti come nella pagina Spese: totale del gruppo (senza rimborsi) e chi deve quanto a chi, senza le spese nel cestino.
