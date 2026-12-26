@@ -531,8 +531,8 @@ window.FOTO = {
 "h":"commons"
 },
 "o19": {
-"u":"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Dotonbori_Glico_LED_signs_at_3rd_November_2014.JPG/960px-Dotonbori_Glico_LED_signs_at_3rd_November_2014.JPG",
-"f":"Dotonbori_Glico_LED_signs_at_3rd_November_2014.JPG",
+"u":"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Dotonbori,_Osaka,_at_night,_November_2016.jpg/960px-Dotonbori,_Osaka,_at_night,_November_2016.jpg",
+"f":"Dotonbori,_Osaka,_at_night,_November_2016.jpg",
 "h":"commons"
 },
 "t39": {

@@ -29,7 +29,7 @@
     }).catch(() => {});
   }
 
-  const APP_VERSION = 230;   // aggiornare insieme a VERSION in sw.js
+  const APP_VERSION = 231;   // aggiornare insieme a VERSION in sw.js
   const T = window.TRIP;
   const FOTO = window.FOTO || {};
   const isPhotoUrl = u => typeof u === "string" && /^https:\/\/(lh3\.googleusercontent\.com|(thumb|upload)\.wikimedia\.org)\/[^"'()\s\\]+$/.test(u);
@@ -1032,7 +1032,7 @@
     const ds = dayOf(id);
     const [ic, col, cname] = cat(p);
     openSheet(`
-      <div class="cover ph${photoUrl(id) ? "" : " none"}" data-pid="${id}"${photoUrl(id) ? ` data-full="${photoUrl(id, 1600)}" data-small="${photoUrl(id, 960)}"` : ""} style="${photoUrl(id) ? `background-image:url('${photoUrl(id, 960)}')` : `background:linear-gradient(135deg, ${zona[p.z].colore}, ${col})`}">${photoUrl(id) ? `<a class="credit" href="${credit(id)}" target="_blank" rel="noopener">${esc(creditLabel(id))}</a>` : icon(ic)}</div>
+      <div class="cover ph${photoUrl(id) ? "" : " none"}" data-pid="${id}"${photoUrl(id) ? ` data-full="${photoUrl(id, 1920)}" data-small="${photoUrl(id, 960)}"` : ""} style="${photoUrl(id) ? `background-image:url('${photoUrl(id, 960)}')` : `background:linear-gradient(135deg, ${zona[p.z].colore}, ${col})`}">${photoUrl(id) ? `<a class="credit" href="${credit(id)}" target="_blank" rel="noopener">${esc(creditLabel(id))}</a>` : icon(ic)}</div>
       <div class="row" style="gap:6px;margin-bottom:8px">${zonePill(p.z)}<span class="pill ghost"><span style="color:${col};display:contents">${icon(ic)}</span> ${cname}</span></div>
       <h2>${esc(p.n)}</h2>
       ${p.jp ? `<p class="jpname jp">${esc(p.jp)}</p>` : ""}
@@ -1059,7 +1059,7 @@
           + (p.gone ? "" : `<div class="small muted">Tocca l'ora per segnare quando andarci</div>`) : "<span class='muted'>non ancora</span>"}</dd>
       </dl>
       ${p.gone ? "" : `<h3>Aggiungi a un giorno</h3>
-      <select id="addday"><option value="">Scegli il giorno…</option>${DAYS.map((d, i) => `<option value="${d}" ${plan[d]?.i?.includes(id) ? "disabled" : ""}>Giorno ${i + 1} · ${fmtDay(d, { weekday: "short", day: "numeric", month: "short" })}${plan[d]?.l ? " — " + esc(plan[d].l) : ""}</option>`).join("")}</select>`}
+      <select id="addday" aria-label="Aggiungi a un giorno"><option value="">Scegli il giorno…</option>${DAYS.map((d, i) => `<option value="${d}" ${plan[d]?.i?.includes(id) ? "disabled" : ""}>Giorno ${i + 1} · ${fmtDay(d, { weekday: "short", day: "numeric", month: "short" })}${plan[d]?.l ? " — " + esc(plan[d].l) : ""}</option>`).join("")}</select>`}
       ${p.gone ? `<button class="btn primary" id="restp" style="width:100%;margin-top:16px">${icon("Undo2")} Ripristina il luogo</button>`
         : `<button class="btn" id="delp" style="width:100%;margin-top:16px;color:var(--shu)">${icon("Trash2")} Elimina luogo</button>`}
     `, el => {
@@ -1206,7 +1206,7 @@
       savePlan(); cb.closest(".check").classList.toggle("done", cb.checked);
       const n = toBook.filter(p => booked.has(p.id)).length, w = n / toBook.length * 100 + "%";
       const card = cb.closest(".card"), bar = card.querySelector(".progress i"), cnt = card.querySelector(".between b"); if (bar) bar.style.width = w; if (cnt) cnt.textContent = `${n}/${toBook.length}`;
-      const pr = $('[data-goto="booklist"]'); if (pr) { pr.querySelector("small").textContent = `${n}/${toBook.length}`; pr.querySelector(".progress i").style.width = w; }
+      const pr = $('[data-goto="booklist"]'); if (pr) { pr.querySelector("small").textContent = `${n}/${toBook.length}`; pr.querySelector(".ring")?.style.setProperty("--p", Math.round(n / toBook.length * 100)); pr.classList.toggle("full", n === toBook.length); }
     });
     $("#more")?.addEventListener("click", e => { $$("[data-more]").forEach(x => (x.hidden = false)); e.currentTarget.remove(); });
     $("[data-goto]")?.addEventListener("click", e => { $("#" + e.currentTarget.dataset.goto)?.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
@@ -4431,7 +4431,7 @@
   // e gli segnala le spese e prenotazioni nuove; i promemoria a orario li decide il servizio da solo.
   const VAPID = "BIRse5R_V9V2eO33I-EUwgiO2zR6uYtwm2c-zn6xTvUBB5Ot5yig1WfJI0A5FYwL_JX55CtfcrzCwvmWLRLNVfM";
   const PREFS = [["spese", "Spese", "quando un altro aggiunge una spesa o un rimborso, o ne elimina o cambia uno e i conti cambiano"], ["pren", "Nuove prenotazioni", "hotel, voli, treni e biglietti aggiunti dagli altri"],
-    ["bigl", "Biglietti da prenotare", "30, 14, 7 e 3 giorni prima, finché non è spuntato"], ["part", "Prima di partire", "una settimana e il giorno prima, check-in del volo"],
+    ["bigl", "Biglietti da prenotare", "prima che aprano le vendite e vicino alla scadenza, finché non è spuntato"], ["part", "Prima di partire", "una settimana e il giorno prima, check-in del volo"],
     ["matt", "Ogni mattina in viaggio", "alle 8: tappe del giorno, meteo e hotel"], ["trasf", "Sera prima di un trasferimento", "alle 20: treno, orario e valigie"]];
   const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -5243,7 +5243,7 @@
     v.innerHTML = `<img src="${srcs[0]}" alt="">${opts.title || many ? `<div class="vbar"><b>${esc(titleOf(0))}</b>${many ? `<span class="vcount">1 / ${srcs.length}</span>` : ""}</div>` : ""}
       ${opts.share && navigator.share ? `<button class="vx vshare" aria-label="Condividi">${icon("Share2")}</button>` : ""}<button class="vx" aria-label="Chiudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
     document.body.appendChild(v);
-    const img = $("img", v); if (small) img.onerror = () => { img.onerror = null; img.src = small; };   // foto originale più piccola di 1600px
+    const img = $("img", v); if (small) img.onerror = () => { const m = img.src.replace("/1920px-", "/1280px-"); if (m !== img.src) return void (img.src = m); img.onerror = null; img.src = small; };   // foto originale più piccola: prova 1280, poi quella della scheda (Wikimedia dà solo misure fisse)
     let s = 1, tx = 0, ty = 0, st = null, lastTap = 0;
     const apply = anim => { img.style.transition = anim ? "transform .25s cubic-bezier(.32, .72, 0, 1)" : "none"; img.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`; };
     const page = d => {   // pagina accanto: esce di lato e la nuova entra dall'altro

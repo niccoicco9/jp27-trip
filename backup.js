@@ -38,6 +38,24 @@ const tappeDi = d => Array.isArray(d?.i) ? d.i.length : 0;
 export const counts = b => ({ giorni: Object.values(b.plan || {}).filter(tappeDi).length, tappe: Object.values(b.plan || {}).reduce((a, d) => a + tappeDi(d), 0),
   spese: (b.lists.spese || []).filter(s => !(s.del && typeof s.del === "object") && +s.importo > 0 && +s.importo < 1e9).length, prenotazioni: (b.lists.prenotazioni || []).length, luoghi: (b.lists.luoghi || []).filter(x => !x.edit && !x.hide).length, frasi: (b.lists.frasi || []).length });
 
+// finestra di vendita (data.js › PRENOTA) riportata al giorno della visita v — come bookWin in app.js.
+// La usano la scheda "Da prenotare" del backup e i promemoria del servizio notifiche
+export function finestra(w, v) {
+  if (!w || !/^\d{4}-\d{2}-\d{2}$/.test(w.da) || !/^\d{4}-\d{2}-\d{2}$/.test(w.entro)) return null;
+  const add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  let { da, entro } = w;
+  if (v && w.prima > 0) { const span = Math.round((Date.parse(entro) - Date.parse(da)) / 864e5); da = add(v, -w.prima); entro = add(da, span); }
+  // mesi: stesso giorno N mesi prima (se non c'è, il 1° del mese dopo), primo: il 1° del mese, ieri: in Italia il giorno prima
+  if (v && w.mesi > 0) {
+    const [y, m, g] = v.split("-").map(Number), dim = new Date(Date.UTC(y, m - w.mesi, 0)).getUTCDate();
+    da = new Date(w.primo ? Date.UTC(y, m - 1 - w.mesi, 1) : g <= dim ? Date.UTC(y, m - 1 - w.mesi, g) : Date.UTC(y, m - w.mesi, 1)).toISOString().slice(0, 10);
+    if (w.ieri) da = add(da, -1);
+    entro = add(da, w.giorni || 0);
+  }
+  if (v) { const last = add(v, -1); if (entro > last) entro = last; if (da > entro) da = entro; }
+  return { ...w, da, entro };
+}
+
 // ——— tabelle ———
 // info: { days: ["2027-02-21", …], luoghi: { id: luogo di Wanderlog com'era (n, jp, z, c, lat, lng, d, dur, eur, pren, chiuso, note, out) },
 //         zone: { id: nome }, catLuoghi: { k: nome }, prenota: data.js › PRENOTA, daPrenotare: data.js › DA_PRENOTARE } — il servizio notturno passa solo { n, z, pren, out }: le altre colonne restano vuote
@@ -116,21 +134,7 @@ export function tables(b, info) {
 
   // da prenotare: come la lista della home (luoghi da prenotare in anticipo + bus e treni di data.js › DA_PRENOTARE),
   // in ordine di urgenza, quelli già fatti in fondo. Finestra di vendita da data.js › PRENOTA riportata al giorno in programma
-  const add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-  const win = (id, v) => {
-    const w = info.prenota?.[id]; if (!w || !/^\d{4}-\d{2}-\d{2}$/.test(w.da) || !/^\d{4}-\d{2}-\d{2}$/.test(w.entro)) return null;
-    let { da, entro } = w;
-    if (v && w.prima > 0) { const span = Math.round((Date.parse(entro) - Date.parse(da)) / 864e5); da = add(v, -w.prima); entro = add(da, span); }
-    // mesi: stesso giorno N mesi prima (se non c'è, il 1° del mese dopo), primo: il 1° del mese, ieri: in Italia il giorno prima — come bookWin in app.js
-    if (v && w.mesi > 0) {
-      const [y, m, g] = v.split("-").map(Number), dim = new Date(Date.UTC(y, m - w.mesi, 0)).getUTCDate();
-      da = new Date(w.primo ? Date.UTC(y, m - 1 - w.mesi, 1) : g <= dim ? Date.UTC(y, m - 1 - w.mesi, g) : Date.UTC(y, m - w.mesi, 1)).toISOString().slice(0, 10);
-      if (w.ieri) da = add(da, -1);
-      entro = add(da, w.giorni || 0);
-    }
-    if (v) { const last = add(v, -1); if (entro > last) entro = last; if (da > entro) da = entro; }
-    return { ...w, da, entro };
-  };
+  const win = (id, v) => finestra(info.prenota?.[id], v);
   const giorni = id => days.filter(d => Array.isArray(b.plan[d]?.i) && b.plan[d].i.includes(id));
   // un luogo vostro con lo stesso nome di uno di Wanderlog (es. Tokyo Tower rimesso a mano) ne usa le regole, come prenOf in app.js
   const nome = t => String(t || "").trim().toLowerCase();

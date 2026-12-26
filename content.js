@@ -102,7 +102,8 @@ window.GUIDE = {
       <li>Le carte sono accettate quasi ovunque nelle città. Templi, bancarelle e locali piccoli spesso accettano <b>solo contanti</b>.</li>
       <li><b>Prelievi</b>: gli ATM dei <b>7-Eleven</b> e di <b>Japan Post</b> accettano le carte estere. Alla domanda sulla conversione scegliete sempre di pagare <b>in yen</b>.</li>
       <li>Portate un <b>portamonete</b>: girano tante monete (fino a 500 ¥).</li>
-      <li><b>Tax free</b>: serve il passaporto. ⚠️ Dal 1° novembre 2026 il sistema dovrebbe diventare <b>a rimborso</b>: si paga l'IVA in negozio e la si recupera alla dogana in aeroporto. Verificate le regole prima di partire e tenete gli acquisti nel bagaglio a mano.</li>
+      <li><b>Tax free</b>: dal 1° novembre 2026 è <b>a rimborso</b>. In negozio mostrate il passaporto e pagate il prezzo pieno (minimo 5.000 ¥ al giorno per negozio). In aeroporto passate il passaporto ai terminali <b>prima di consegnare le valigie</b>, con gli acquisti ancora con voi: poi arriva il rimborso. Vale entro 90 giorni dall'acquisto e non per quello che avete già consumato.</li>
+      <li>⏰ <b>Al ritorno da Kansai</b> i terminali del tax free sono al 4° piano del Terminal 1, aperti 24 ore. Il volo è alle 9:00: se avete rimborsi da fare, mettete in conto del tempo in più prima del check-in.</li>
     </ul>` },
   stagione: { titolo: "Clima e stagione", icon: "CloudSun", col: "#d9822b", html: `
     <p>Fine febbraio – inizio marzo è <b>fine inverno</b>: a Tokyo, Kyoto e Osaka si va da circa 2 °C la mattina a 12 °C di giorno. Kanazawa, Takayama, Shirakawa-gō e la zona del Fuji sono più fredde e possono avere <b>neve</b>. In compenso il Fuji si vede spesso bene, con l'aria tersa.</p>
@@ -112,7 +113,6 @@ window.GUIDE = {
       <li>🌸 <b>Kawazu-zakura</b>: ciliegi precoci rosa intenso, già a fine febbraio / inizio marzo.</li>
       <li>🎎 <b>Hinamatsuri</b> (3 marzo): la festa delle bambole.</li>
       <li>🔥 <b>Omizutori al Tōdai-ji di Nara</b> (1–14 marzo): ogni sera grandi torce infuocate sulla terrazza del Nigatsu-dō. Si abbina bene alla vostra visita notturna!</li>
-      <li>🏮 <b>Kyoto Higashiyama Hanatōro</b>: le stradine di Higashiyama illuminate dalle lanterne, di solito a marzo. Controllate le date.</li>
       <li>🎌 <b>23 febbraio</b>: festa nazionale (compleanno dell'Imperatore). Aspettatevi più folla.</li>
     </ul>
     <p>Vestitevi a strati: fuori fa freddo, ma in treni, negozi e musei il riscaldamento è alto. Gli <b>heattech Uniqlo</b> e i <b>kairo</b> (scaldini usa e getta) sono ottimi.</p>` },
