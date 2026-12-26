@@ -29,7 +29,7 @@
     }).catch(() => {});
   }
 
-  const APP_VERSION = 231;   // aggiornare insieme a VERSION in sw.js
+  const APP_VERSION = 232;   // aggiornare insieme a VERSION in sw.js
   const T = window.TRIP;
   const FOTO = window.FOTO || {};
   const isPhotoUrl = u => typeof u === "string" && /^https:\/\/(lh3\.googleusercontent\.com|(thumb|upload)\.wikimedia\.org)\/[^"'()\s\\]+$/.test(u);
@@ -1810,6 +1810,7 @@
   // In automatico si usa Google; senza rete, o se Google non si carica, si passa alla mappa offline.
   let mapFilter = { z: "all", d: "" }, mapFocus = null;
   let mapMode = LS.get("mapMode", "auto");          // "auto" | "offline"
+  let mapClassic = LS.get("mapClassic", false) === true;   // mappa Google "classica" (a immagini), scelta da Impostazioni
   let mapsPromise, eng = null;                      // motore attivo
   const engines = {}, engineInit = {};              // google / offline, creati una volta sola
   // gmOk: Google caricato · gmAuth: chiave rifiutata (fino alla prossima apertura dell'app non funzionerà)
@@ -1981,6 +1982,25 @@
       if (span < .002) { map.panTo({ lat: g.lat, lng: g.lng }); map.setZoom(Math.min(18, map.getZoom() + 3)); }
       else map.fitBounds(b, { top: mapPadTop(), bottom: mapPadBottom(), left: 50, right: 50 });
     };
+    // Vettoriale: la disegna il telefono, quindi niente quadretti e zoom continuo. Gli stili MAP_LIGHT/MAP_DARK valgono
+    // solo per quella classica (a immagini), che resta come riserva: scelta a mano, o senza WebGL (allora ripiega Google).
+    // Il tema della vettoriale si decide solo alla creazione: cambiandolo si rifà la mappa (theme)
+    let vec = !mapClassic, GMap;
+    const build = (center, zoom) => {
+      const box = document.createElement("div"); box.style.cssText = "width:100%;height:100%"; el.replaceChildren(box);
+      const dark = isDark();
+      map = new GMap(box, {
+        center, zoom, disableDefaultUI: true, gestureHandling: "greedy",   // zoom con due dita
+        clickableIcons: false, keyboardShortcuts: false, backgroundColor: dark ? "#1b1916" : "#f2ede4",
+        ...(vec ? { renderingType: "VECTOR", colorScheme: dark ? "DARK" : "LIGHT", tiltInteractionEnabled: false, headingInteractionEnabled: false }
+          : { renderingType: "RASTER", styles: dark ? MAP_DARK : MAP_LIGHT }),
+      });
+      map.addListener("click", () => iw.close());
+      map.addListener("idle", () => { if (map.getZoom() !== lastZ) recluster(); });
+      if (vec) map.addListener("renderingtype_changed", () => {
+        if (map?.getRenderingType() === "RASTER") { vec = false; map.setOptions({ styles: isDark() ? MAP_DARK : MAP_LIGHT }); }
+      });
+    };
     const icon = (url, n) => { const [w, h] = pinSize(n); return { url, scaledSize: new google.maps.Size(w, h), anchor: new google.maps.Point(w / 2, h - 1) }; };
     return {
       kind: "google",
@@ -1988,14 +2008,10 @@
         await loadMaps();
         const { Map, InfoWindow } = await google.maps.importLibrary("maps");
         const { Marker } = await google.maps.importLibrary("marker");
-        map = new Map(el, {
-          center: { lat: 35.3, lng: 137.5 }, zoom: 6, disableDefaultUI: true, gestureHandling: "greedy",   // zoom con due dita
-          clickableIcons: false, styles: isDark() ? MAP_DARK : MAP_LIGHT, keyboardShortcuts: false,
-        });
+        GMap = Map;
         // lo spostamento lo fa keepInView (Google sposterebbe solo dentro la mappa, sotto filtri e barra, e i due si sommerebbero)
         iw = new InfoWindow({ headerDisabled: true, disableAutoPan: true });
-        map.addListener("click", () => iw.close());
-        map.addListener("idle", () => { if (map.getZoom() !== lastZ) recluster(); });
+        build({ lat: 35.3, lng: 137.5 }, 6);
         if (gmAuth) throw new Error("auth");
         route = new google.maps.Polyline({ map, strokeOpacity: 0, icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1, strokeColor: "#d4442f", scale: 3 }, offset: "0", repeat: "12px" }] });
       },
@@ -2030,7 +2046,13 @@
       },
       focus(id, popup) { const p = byId[id]; if (!p) return; map.panTo({ lat: p.lat, lng: p.lng }); if (map.getZoom() < 16) map.setZoom(16); recluster(); if (popup) openIw(id, mk[id]); },
       you(ll) { you ||= new google.maps.Marker({ map, zIndex: 999, icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: "#2e7bf6", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } }); you.setPosition({ lat: ll[1], lng: ll[0] }); map.panTo({ lat: ll[1], lng: ll[0] }); map.setZoom(15); },
-      theme() { map?.setOptions({ styles: isDark() ? MAP_DARK : MAP_LIGHT }); },
+      theme() {
+        if (!map) return;
+        if (!vec) { map.setOptions({ styles: isDark() ? MAP_DARK : MAP_LIGHT }); return; }
+        const c = map.getCenter(), z = map.getZoom(); iw.close(); google.maps.event.clearInstanceListeners(map);
+        build(c, z);
+        [...Object.values(mk), ...Object.values(hk), ...cl, route, ...(you ? [you] : [])].forEach(o => o.setMap(map));
+      },
       destroy() { Object.values(mk).concat(Object.values(hk), cl, you ? [you] : []).forEach(m => m.setMap(null)); route?.setMap(null); google.maps.event.clearInstanceListeners(map); map = null; },
     };
   }
@@ -2443,6 +2465,13 @@
       view.insertAdjacentHTML("beforeend", `<div class="card row"><div class="grow"><b>Tema</b><div class="muted small">Auto segue l'iPhone</div></div>
         <div class="seg">${[["", "Auto"], ["light", "Chiaro"], ["dark", "Scuro"]].map(([k, t]) => `<button data-theme="${k}" class="${theme === k ? "on" : ""}">${t}</button>`).join("")}</div></div>`);
       $$("[data-theme]", view).forEach(b => b.onclick = () => { buzz(); setTheme(b.dataset.theme); });
+      view.insertAdjacentHTML("beforeend", `<div class="card row"><div class="grow"><b>Mappa Google</b><div class="muted small">Se la nuova va lenta, usa la classica</div></div>
+        <div class="seg">${[["", "Nuova"], ["1", "Classica"]].map(([k, t]) => `<button data-gmap="${k}" class="${mapClassic === !!k ? "on" : ""}">${t}</button>`).join("")}</div></div>`);
+      $$("[data-gmap]", view).forEach(b => b.onclick = () => {
+        buzz(); mapClassic = !!b.dataset.gmap; LS.set("mapClassic", mapClassic);
+        $$("[data-gmap]", view).forEach(x => x.classList.toggle("on", x === b));
+        const g = engines.google; if (g) { try { g.destroy(); } catch {} g.el.remove(); delete engines.google; if (eng === g) eng = null; }   // si rifà alla prossima apertura della mappa
+      });
       notifCard();
       const lb = +LS.get("lastBackup", 0) || 0, ago = lb > 0 ? Math.max(0, Math.floor((Date.now() - lb) / 864e5)) : -1;   // rovinato: "mai"; orologio indietro: "oggi"
       view.insertAdjacentHTML("beforeend", `<div class="card row"><div class="grow"><b>Backup</b><div class="muted small">${ago < 0 ? "Mai fatto su questo telefono" : `Ultimo su questo telefono: ${ago === 0 ? "oggi" : ago === 1 ? "ieri" : ago + " giorni fa"}`}</div></div><button class="btn small" id="backup">${icon("Download")} Apri</button></div>`);
