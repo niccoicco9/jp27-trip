@@ -29,7 +29,7 @@
     }).catch(() => {});
   }
 
-  const APP_VERSION = 233;   // aggiornare insieme a VERSION in sw.js
+  const APP_VERSION = 234;   // aggiornare insieme a VERSION in sw.js
   const T = window.TRIP;
   const FOTO = window.FOTO || {};
   const isPhotoUrl = u => typeof u === "string" && /^https:\/\/(lh3\.googleusercontent\.com|(thumb|upload)\.wikimedia\.org)\/[^"'()\s\\]+$/.test(u);
@@ -1819,12 +1819,27 @@
   // In automatico si usa Google; senza rete, o se Google non si carica, si passa alla mappa offline.
   let mapFilter = { z: "all", d: "" }, mapFocus = null;
   let mapMode = LS.get("mapMode", "auto");          // "auto" | "offline"
-  let mapClassic = LS.get("mapClassic", false) === true;   // mappa Google "classica" (a immagini), scelta da Impostazioni
   let mapsPromise, eng = null;                      // motore attivo
   const engines = {}, engineInit = {};              // google / offline, creati una volta sola
   // gmOk: Google caricato · gmAuth: chiave rifiutata (fino alla prossima apertura dell'app non funzionerà)
   // gmScript: lo script, anche se ancora in arrivo (riprovando non se ne aggiunge un secondo: Google si romperebbe)
   let gmOk = false, gmAuth = false, gmScript = null, gmFail = null;
+  function addGmScript() {
+    if (gmScript) return;
+    // Google rifiuta la chiave dopo aver già disegnato la mappa (con la sua pagina d'errore): si passa all'offline
+    window.gm_authFailure = () => { gmAuth = true; gmFail?.(new Error("auth")); googleRefused(); };
+    const s = gmScript = document.createElement("script");
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${T.mapsKey}&loading=async&callback=__gmReady&language=it&region=JP&v=weekly`;
+    s.async = true; s.onerror = () => { s.remove(); gmScript = null; gmFail?.(new Error("net")); };
+    document.head.appendChild(s);
+  }
+  // poco dopo l'avvio si scarica già lo script di Google, così la Mappa si apre prima (il conteggio di Google parte solo
+  // quando si crea la mappa). Niente attesa di 8 secondi qui: quella la fa loadMaps quando la mappa serve davvero
+  function preloadMaps() {
+    if (gmOk || gmScript || mapMode === "offline" || !navigator.onLine || navigator.connection?.saveData) return;
+    window.__gmReady = () => { gmOk = true; };
+    addGmScript();
+  }
   function loadMaps() {
     if (gmAuth) return Promise.reject(new Error("auth"));
     if (gmOk) return Promise.resolve();
@@ -1832,14 +1847,7 @@
     mapsPromise = new Promise((res, rej) => {
       gmFail = err => { mapsPromise = null; rej(err); };
       window.__gmReady = () => { gmOk = true; res(); };
-      // Google rifiuta la chiave dopo aver già disegnato la mappa (con la sua pagina d'errore): si passa all'offline
-      window.gm_authFailure = () => { gmAuth = true; gmFail?.(new Error("auth")); googleRefused(); };
-      if (!gmScript) {
-        const s = gmScript = document.createElement("script");
-        s.src = `https://maps.googleapis.com/maps/api/js?key=${T.mapsKey}&loading=async&callback=__gmReady&language=it&region=JP&v=weekly`;
-        s.async = true; s.onerror = () => { s.remove(); gmScript = null; gmFail?.(new Error("net")); };
-        document.head.appendChild(s);
-      }
+      addGmScript();
       // rete lenta: dopo 8 secondi si passa alla mappa offline, e la prossima volta si riprova Google
       setTimeout(() => { if (!gmOk) gmFail?.(new Error("timeout")); }, 8000);
     });
@@ -1860,31 +1868,49 @@
     { featureType: "transit.station", elementType: "labels", stylers: [{ visibility: "on" }] },
   ];
   const MAP_LIGHT = [
-    { elementType: "geometry", stylers: [{ color: "#f2ede4" }] },
-    { elementType: "labels.text.fill", stylers: [{ color: "#5f564b" }] },
-    { elementType: "labels.text.stroke", stylers: [{ color: "#f7f3ec" }] },
-    { featureType: "water", elementType: "geometry", stylers: [{ color: "#b9d2dc" }] },
+    { elementType: "geometry", stylers: [{ color: "#f7f5f0" }] },
+    { featureType: "landscape.man_made", elementType: "geometry", stylers: [{ color: "#f1eee7" }] },
+    { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#e3efd6" }] },
+    { elementType: "labels.text.fill", stylers: [{ color: "#3f3a34" }] },
+    { elementType: "labels.text.stroke", stylers: [{ color: "#ffffff" }] },
+    { featureType: "water", elementType: "geometry", stylers: [{ color: "#8fcbe6" }] },
+    { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#2f6f91" }] },
     { featureType: "road", elementType: "geometry", stylers: [{ color: "#ffffff" }] },
-    { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#f1dcbc" }] },
+    { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#dcd6ca" }] },
+    { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#7a7268" }] },
+    { featureType: "road.highway", elementType: "geometry.fill", stylers: [{ color: "#fbd58a" }] },
+    { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#e9b75c" }] },
     { featureType: "poi", stylers: [{ visibility: "off" }] },
-    { featureType: "poi.park", elementType: "geometry", stylers: [{ visibility: "on" }, { color: "#dae4c8" }] },
-    { featureType: "transit.line", elementType: "geometry", stylers: [{ color: "#c9b79c" }] },
-    { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#d8cdbb" }] },
+    { featureType: "poi.park", elementType: "geometry", stylers: [{ visibility: "on" }, { color: "#b9e0a5" }] },
+    { featureType: "poi.park", elementType: "labels.text", stylers: [{ visibility: "on" }] },
+    { featureType: "poi.park", elementType: "labels.text.fill", stylers: [{ color: "#3f7a3a" }] },
+    { featureType: "transit.line", elementType: "geometry", stylers: [{ color: "#8d8478" }] },
+    { featureType: "transit.station", elementType: "labels.text.fill", stylers: [{ color: "#2b4d8c" }] },
+    { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#c9bda8" }] },
     ...MAP_CLEAN,
   ];
   const MAP_DARK = [
-    { elementType: "geometry", stylers: [{ color: "#1b1916" }] },
-    { elementType: "labels.text.fill", stylers: [{ color: "#9a8f80" }] },
-    { elementType: "labels.text.stroke", stylers: [{ color: "#141210" }] },
-    { featureType: "water", elementType: "geometry", stylers: [{ color: "#0d1820" }] },
-    { featureType: "road", elementType: "geometry", stylers: [{ color: "#2a2722" }] },
-    { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#3a3329" }] },
+    { elementType: "geometry", stylers: [{ color: "#24262b" }] },
+    { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#22302a" }] },
+    { elementType: "labels.text.fill", stylers: [{ color: "#d3cdc2" }] },
+    { elementType: "labels.text.stroke", stylers: [{ color: "#15161a" }] },
+    { featureType: "water", elementType: "geometry", stylers: [{ color: "#123a52" }] },
+    { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#7db8d6" }] },
+    { featureType: "road", elementType: "geometry", stylers: [{ color: "#3b3e46" }] },
+    { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#2a2c32" }] },
+    { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#a39d93" }] },
+    { featureType: "road.highway", elementType: "geometry.fill", stylers: [{ color: "#77602f" }] },
+    { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#4d4024" }] },
     { featureType: "poi", stylers: [{ visibility: "off" }] },
-    { featureType: "poi.park", elementType: "geometry", stylers: [{ visibility: "on" }, { color: "#1d2619" }] },
-    { featureType: "transit.line", elementType: "geometry", stylers: [{ color: "#4a4236" }] },
-    { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#3a352d" }] },
+    { featureType: "poi.park", elementType: "geometry", stylers: [{ visibility: "on" }, { color: "#27492f" }] },
+    { featureType: "poi.park", elementType: "labels.text", stylers: [{ visibility: "on" }] },
+    { featureType: "poi.park", elementType: "labels.text.fill", stylers: [{ color: "#8cc78b" }] },
+    { featureType: "transit.line", elementType: "geometry", stylers: [{ color: "#8a8174" }] },
+    { featureType: "transit.station", elementType: "labels.text.fill", stylers: [{ color: "#9dbdf0" }] },
+    { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#565049" }] },
     ...MAP_CLEAN,
   ];
+  const mapBg = () => isDark() ? "#24262b" : "#f1eee7";
 
   // segnaposto (stesso disegno per i due motori)
   const pinCache = {};
@@ -1991,25 +2017,6 @@
       if (span < .002) { map.panTo({ lat: g.lat, lng: g.lng }); map.setZoom(Math.min(18, map.getZoom() + 3)); }
       else map.fitBounds(b, { top: mapPadTop(), bottom: mapPadBottom(), left: 50, right: 50 });
     };
-    // Vettoriale: la disegna il telefono, quindi niente quadretti e zoom continuo. Gli stili MAP_LIGHT/MAP_DARK valgono
-    // solo per quella classica (a immagini), che resta come riserva: scelta a mano, o senza WebGL (allora ripiega Google).
-    // Il tema della vettoriale si decide solo alla creazione: cambiandolo si rifà la mappa (theme)
-    let vec = !mapClassic, GMap;
-    const build = (center, zoom) => {
-      const box = document.createElement("div"); box.style.cssText = "width:100%;height:100%"; el.replaceChildren(box);
-      const dark = isDark();
-      map = new GMap(box, {
-        center, zoom, disableDefaultUI: true, gestureHandling: "greedy",   // zoom con due dita
-        clickableIcons: false, keyboardShortcuts: false, backgroundColor: dark ? "#1b1916" : "#f2ede4",
-        ...(vec ? { renderingType: "VECTOR", colorScheme: dark ? "DARK" : "LIGHT", tiltInteractionEnabled: false, headingInteractionEnabled: false }
-          : { renderingType: "RASTER", styles: dark ? MAP_DARK : MAP_LIGHT }),
-      });
-      map.addListener("click", () => iw.close());
-      map.addListener("idle", () => { if (map.getZoom() !== lastZ) recluster(); });
-      if (vec) map.addListener("renderingtype_changed", () => {
-        if (map?.getRenderingType() === "RASTER") { vec = false; map.setOptions({ styles: isDark() ? MAP_DARK : MAP_LIGHT }); }
-      });
-    };
     const icon = (url, n) => { const [w, h] = pinSize(n); return { url, scaledSize: new google.maps.Size(w, h), anchor: new google.maps.Point(w / 2, h - 1) }; };
     return {
       kind: "google",
@@ -2017,10 +2024,15 @@
         await loadMaps();
         const { Map, InfoWindow } = await google.maps.importLibrary("maps");
         const { Marker } = await google.maps.importLibrary("marker");
-        GMap = Map;
+        map = new Map(el, {
+          center: { lat: 35.3, lng: 137.5 }, zoom: 6, disableDefaultUI: true, gestureHandling: "greedy",   // zoom con due dita
+          clickableIcons: false, styles: isDark() ? MAP_DARK : MAP_LIGHT, keyboardShortcuts: false,
+          backgroundColor: mapBg(),   // i pezzi di mappa non ancora arrivati hanno il colore del terreno, non il grigio di Google
+        });
         // lo spostamento lo fa keepInView (Google sposterebbe solo dentro la mappa, sotto filtri e barra, e i due si sommerebbero)
         iw = new InfoWindow({ headerDisabled: true, disableAutoPan: true });
-        build({ lat: 35.3, lng: 137.5 }, 6);
+        map.addListener("click", () => iw.close());
+        map.addListener("idle", () => { if (map.getZoom() !== lastZ) recluster(); });
         if (gmAuth) throw new Error("auth");
         route = new google.maps.Polyline({ map, strokeOpacity: 0, icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1, strokeColor: "#d4442f", scale: 3 }, offset: "0", repeat: "12px" }] });
       },
@@ -2055,13 +2067,7 @@
       },
       focus(id, popup) { const p = byId[id]; if (!p) return; map.panTo({ lat: p.lat, lng: p.lng }); if (map.getZoom() < 16) map.setZoom(16); recluster(); if (popup) openIw(id, mk[id]); },
       you(ll) { you ||= new google.maps.Marker({ map, zIndex: 999, icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: "#2e7bf6", fillOpacity: 1, strokeColor: "#fff", strokeWeight: 3 } }); you.setPosition({ lat: ll[1], lng: ll[0] }); map.panTo({ lat: ll[1], lng: ll[0] }); map.setZoom(15); },
-      theme() {
-        if (!map) return;
-        if (!vec) { map.setOptions({ styles: isDark() ? MAP_DARK : MAP_LIGHT }); return; }
-        const c = map.getCenter(), z = map.getZoom(); iw.close(); google.maps.event.clearInstanceListeners(map);
-        build(c, z);
-        [...Object.values(mk), ...Object.values(hk), ...cl, route, ...(you ? [you] : [])].forEach(o => o.setMap(map));
-      },
+      theme() { map?.setOptions({ styles: isDark() ? MAP_DARK : MAP_LIGHT }); el.style.backgroundColor = mapBg(); },
       destroy() { Object.values(mk).concat(Object.values(hk), cl, you ? [you] : []).forEach(m => m.setMap(null)); route?.setMap(null); google.maps.event.clearInstanceListeners(map); map = null; },
     };
   }
@@ -2474,13 +2480,6 @@
       view.insertAdjacentHTML("beforeend", `<div class="card row"><div class="grow"><b>Tema</b><div class="muted small">Auto segue l'iPhone</div></div>
         <div class="seg">${[["", "Auto"], ["light", "Chiaro"], ["dark", "Scuro"]].map(([k, t]) => `<button data-theme="${k}" class="${theme === k ? "on" : ""}">${t}</button>`).join("")}</div></div>`);
       $$("[data-theme]", view).forEach(b => b.onclick = () => { buzz(); setTheme(b.dataset.theme); });
-      view.insertAdjacentHTML("beforeend", `<div class="card row"><div class="grow"><b>Mappa Google</b><div class="muted small">Se la nuova va lenta, usa la classica</div></div>
-        <div class="seg">${[["", "Nuova"], ["1", "Classica"]].map(([k, t]) => `<button data-gmap="${k}" class="${mapClassic === !!k ? "on" : ""}">${t}</button>`).join("")}</div></div>`);
-      $$("[data-gmap]", view).forEach(b => b.onclick = () => {
-        buzz(); mapClassic = !!b.dataset.gmap; LS.set("mapClassic", mapClassic);
-        $$("[data-gmap]", view).forEach(x => x.classList.toggle("on", x === b));
-        const g = engines.google; if (g) { try { g.destroy(); } catch {} g.el.remove(); delete engines.google; if (eng === g) eng = null; }   // si rifà alla prossima apertura della mappa
-      });
       notifCard();
       const lb = +LS.get("lastBackup", 0) || 0, ago = lb > 0 ? Math.max(0, Math.floor((Date.now() - lb) / 864e5)) : -1;   // rovinato: "mai"; orologio indietro: "oggi"
       view.insertAdjacentHTML("beforeend", `<div class="card row"><div class="grow"><b>Backup</b><div class="muted small">${ago < 0 ? "Mai fatto su questo telefono" : `Ultimo su questo telefono: ${ago === 0 ? "oggi" : ago === 1 ? "ieri" : ago + " giorni fa"}`}</div></div><button class="btn small" id="backup">${icon("Download")} Apri</button></div>`);
@@ -5364,6 +5363,7 @@
   })();
   // la sincronizzazione (Firebase, ~525 KB) parte dopo la prima schermata: l'app compare subito con i dati del telefono
   (window.requestIdleCallback || (f => setTimeout(f, 200)))(() => startSync(), { timeout: 800 });
+  setTimeout(preloadMaps, 2500);
   setTimeout(() => { if (navigator.onLine) OfflineMap.warmup?.().catch(() => {}); }, 5000);
   if (!me || (!code && window.FIREBASE && !LS.get("skipCode", false))) setTimeout(() => askWho(), 600);
 
