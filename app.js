@@ -29,7 +29,7 @@
     }).catch(() => {});
   }
 
-  const APP_VERSION = 229;   // aggiornare insieme a VERSION in sw.js
+  const APP_VERSION = 230;   // aggiornare insieme a VERSION in sw.js
   const T = window.TRIP;
   const FOTO = window.FOTO || {};
   const isPhotoUrl = u => typeof u === "string" && /^https:\/\/(lh3\.googleusercontent\.com|(thumb|upload)\.wikimedia\.org)\/[^"'()\s\\]+$/.test(u);
