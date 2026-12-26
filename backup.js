@@ -53,7 +53,7 @@ export function finestra(w, v) {
     entro = add(da, w.giorni || 0);
   }
   if (v) { const last = add(v, -1); if (entro > last) entro = last; if (da > entro) da = entro; }
-  return { ...w, da, entro };
+  return { ...w, da, entro, ...(w.entroOra && entro !== w.entro ? { entroOra: "" } : {}) };   // l'ora di chiusura vale solo per il giorno scritto
 }
 
 // ——— tabelle ———

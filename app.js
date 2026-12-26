@@ -29,7 +29,7 @@
     }).catch(() => {});
   }
 
-  const APP_VERSION = 232;   // aggiornare insieme a VERSION in sw.js
+  const APP_VERSION = 233;   // aggiornare insieme a VERSION in sw.js
   const T = window.TRIP;
   const FOTO = window.FOTO || {};
   const isPhotoUrl = u => typeof u === "string" && /^https:\/\/(lh3\.googleusercontent\.com|(thumb|upload)\.wikimedia\.org)\/[^"'()\s\\]+$/.test(u);
@@ -288,12 +288,17 @@
   }
   // il luogo è chiuso quel giorno? ("lun", "mar e mer"…)
   // vale anche il nome intero o accorciato ("lunedì", "Lun.", "merc"), con o senza accento; "mar" è martedì, "marzo" no
+  // in più (data.js): chiusoFino = chiuso fino a quel giorno compreso, chiusoIl / apertoIl = giorni che fanno eccezione (feste)
   const closedOn = (p, d) => {
     if (!p?.chiuso || typeof p.chiuso !== "string" || !isoDay(d)) return false;
+    if (p.apertoIl?.includes(d)) return false;
+    if (p.chiusoIl?.includes(d) || p.chiusoFino && d <= p.chiusoFino) return true;
     const plain = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), wd = plain(fmtDay(d, { weekday: "long" }));
     return (plain(p.chiuso).match(/[a-z]+/g) || []).some(w => w.length >= 3 && wd.startsWith(w));
   };
-  const closedPill = p => `<span class="pill warn">${icon("Clock")} chiuso di ${esc(p.chiuso)}!</span>`;
+  // "di mar e mer", "fino al 19 marzo", "il 24 feb"
+  const closedTxt = (p, d) => p.chiusoFino ? p.chiuso : p.chiusoIl?.includes(d) ? `il ${fmtDay(d, { day: "numeric", month: "short" })}` : `di ${p.chiuso}`;
+  const closedPill = (p, d) => `<span class="pill warn">${icon("Clock")} chiuso ${esc(closedTxt(p, d))}!</span>`;
   // numeri interi sempre con il punto delle migliaia (1.500 ¥ come 12.000 ¥)
   const fmtInt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   // euro sempre col punto delle migliaia, come gli yen ("it-IT" da solo scrive 7654,32 ma 12.345,67)
@@ -1080,7 +1085,7 @@
       if ($("#addday", el)) $("#addday", el).onchange = e => {
         const d = e.target.value; if (!d) return;
         if (!byId[id] || byId[id].gone) { e.target.value = ""; return toast("Intanto questo luogo è stato eliminato da un altro"); }   // scheda aperta da prima
-        getDay(d).i.push(id); savePlan(); toast(closedOn(p, d) ? `Attenzione: quel giorno è chiuso (${p.chiuso})` : `Aggiunto al giorno ${dayIndex(d) + 1}: ora puoi mettere l'orario`); again();
+        getDay(d).i.push(id); savePlan(); toast(closedOn(p, d) ? `Attenzione: è chiuso ${closedTxt(p, d)}` : `Aggiunto al giorno ${dayIndex(d) + 1}: ora puoi mettere l'orario`); again();
       };
       // ora in cui andarci, giorno per giorno (la stessa che si mette in Giorni › Modifica)
       $$("[data-ptime]", el).forEach(inp => inp.onchange = () => {
@@ -1136,7 +1141,8 @@
     if (!code || after) return "";
     // prima del viaggio solo il giorno del volo (o altro prenotato per oggi); il volo copre la notte, niente "nessun hotel"
     if (before && !bookingsOn(today).length) return "";
-    return `<div class="section-h"><h3>${before ? "Oggi" : "Oggi e stanotte"}</h3><a class="small" href="#utility/prenotazioni" style="font-weight:600">Tutte</a></div>${dayPren(today)}`;
+    const righe = dayPren(today); if (!righe.trim()) return "";   // il 7 marzo senza volo salvato: niente titolo da solo
+    return `<div class="section-h"><h3>${before ? "Oggi" : "Oggi e stanotte"}</h3><a class="small" href="#utility/prenotazioni" style="font-weight:600">Tutte</a></div>${righe}`;
   }
   function renderOggi() {
     const today = todayJP();
@@ -1147,8 +1153,10 @@
     const daysTo = Math.ceil((new Date((T.partenza || T.inizio) + "T00:00:00Z") - new Date(todayIT + "T00:00:00Z")) / 864e5);
     const daysOf = bookDays;
     const firstDay = p => daysOf(p)[0] || "9999";
-    // prima quelli da prenotare prima (scadenza più vicina), in fondo quelli già fatti
-    const toBook = [...LUOGHI.filter(p => p.pren && !p.out), ...(window.DA_PRENOTARE || [])].sort((a, b) => booked.has(a.id) - booked.has(b.id) || bookBy(a).localeCompare(bookBy(b)) || firstDay(a).localeCompare(firstDay(b)) || zoneOrder[a.z] - zoneOrder[b.z]);
+    // prima quelli ancora in tempo che scadono entro 14 giorni, poi gli scaduti (forse c'è ancora posto), poi gli altri per scadenza;
+    // in fondo quelli già fatti. Con gli scaduti in cima, chi chiudeva domani finiva sotto «Mostra tutti»
+    const fascia = p => { const w = bookWin(p); if (!w) return 2; const g = (Date.parse(w.entro) - Date.parse(today)) / 864e5; return g < 0 ? 1 : g <= 14 && today >= w.da ? 0 : 2; };
+    const toBook = [...LUOGHI.filter(p => p.pren && !p.out), ...(window.DA_PRENOTARE || [])].sort((a, b) => booked.has(a.id) - booked.has(b.id) || fascia(a) - fascia(b) || bookBy(a).localeCompare(bookBy(b)) || firstDay(a).localeCompare(firstDay(b)) || zoneOrder[a.z] - zoneOrder[b.z]);
     const doneBook = toBook.filter(p => booked.has(p.id)).length;
     // in viaggio le scadenze sono passate: restano solo i biglietti dei prossimi giorni non ancora spuntati
     const bookList = before ? toBook : toBook.filter(p => !booked.has(p.id) && daysOf(p).some(d => d >= today));
@@ -1253,15 +1261,16 @@
       entro = add(da, w.giorni || 0);
     }
     const last = add(v, -1); if (entro > last) entro = last; if (da > entro) da = entro;
-    return { ...w, da, entro };
+    return { ...w, da, entro, ...(w.entroOra && entro !== w.entro ? { entroOra: "" } : {}) };
   }
   function bookWhen(p, today = todayJP()) {
     const w = bookWin(p); if (!w) return null;
     const left = Math.round((new Date(w.entro + "T00:00:00Z") - new Date(today + "T00:00:00Z")) / 864e5);
     const fd = d => fmtDay(d, { day: "numeric", month: "short" });
+    const alle = w.entroOra ? ` alle ${w.entroOra}` : "";   // ora di chiusura italiana (lotteria Nintendo)
     if (left < 0) return { txt: w.fare ? `era entro il ${fd(w.entro)}` : `entro il ${fd(w.entro)}: controllate se c'è ancora posto`, cls: "late" };
-    if (today >= w.da) return { txt: left === 0 ? "entro oggi" : left === 1 ? "entro domani" : `entro il ${fd(w.entro)} · ${left} giorni`, cls: left <= 14 ? "late" : "now" };
-    return { txt: w.da === w.entro ? `il ${fd(w.da)}, appena apre` : `dal ${fd(w.da)} · entro il ${fd(w.entro)}`, cls: "" };
+    if (today >= w.da) return { txt: left === 0 ? "entro oggi" + alle : left === 1 ? "entro domani" + alle : `entro il ${fd(w.entro)}${alle} · ${left} giorni`, cls: left <= 14 ? "late" : "now" };
+    return { txt: w.da === w.entro ? `il ${fd(w.da)}, appena apre` : `dal ${fd(w.da)} · entro il ${fd(w.entro)}${alle}`, cls: "" };
   }
   // prima di partire: a che punto siete con i preparativi
   function prepCard(toBook, doneBook) {
@@ -1294,8 +1303,8 @@
     const done = new Set(d.f || []), n = ids.filter(id => done.has(id)).length, k = ids.findIndex(id => !done.has(id));
     const p = k >= 0 ? byId[ids[k]] : null, prev = k > 0 ? byId[ids[k - 1]] : null, t = d.t || {};
     return `<div class="card tripc"><div class="between"><h3 style="margin:0">${p ? (n ? "Prossima tappa" : "Prima tappa") : "Tappe di oggi fatte 🎉"}</h3>${quick}</div>
-      <div class="bar"><i style="width:${n / ids.length * 100}%"></i></div><div class="small muted">${n} di ${ids.length} tappe</div>
-      ${p ? `<div class="row" data-place="${p.id}" style="margin-top:12px">${photo(p.id, 330, "ns-ph")}<div class="grow"><b>${esc(p.n)}</b>${p.jp ? `<div class="small muted jp">${esc(p.jp)}</div>` : ""}<div class="small muted">${t[p.id] ? `${icon("Clock")} ${esc(t[p.id])} · ` : ""}${prev ? `a ${fmtKm(kmBetween(prev, p))} dalla tappa prima` : ""}</div></div></div>
+      <div class="bar"><i style="width:${n / ids.length * 100}%"></i></div><div class="small muted">${n} di ${nOf(ids.length, "tappa", "tappe")}</div>
+      ${p ? `<div class="row" data-place="${p.id}" style="margin-top:12px">${photo(p.id, 330, "ns-ph")}<div class="grow"><b>${esc(p.n)}</b>${p.jp ? `<div class="small muted jp">${esc(p.jp)}</div>` : ""}<div class="small muted">${t[p.id] ? `${icon("Clock")} ${esc(t[p.id])}${prev ? " · " : ""}` : ""}${prev ? `a ${fmtKm(kmBetween(prev, p))} dalla tappa prima` : ""}</div></div></div>
       <div class="btns"><a class="btn primary" href="${gmDir(p)}" target="_blank" rel="noopener">${icon("Navigation")} Portami qui</a><button class="btn" data-fatto="${p.id}" aria-label="Fatto">Fatto 済</button></div>` : ""}
       <div class="stops">${ids.map(id => `<label class="check${done.has(id) ? " done" : ""}"><input type="checkbox" data-stop="${id}" ${done.has(id) ? "checked" : ""}><span><b>${esc(byId[id].n)}</b>${t[id] ? ` <small class="muted">${esc(t[id])}</small>` : ""}</span></label>`).join("")}</div></div>`;
   }
@@ -1428,7 +1437,7 @@
         const p = byId[id]; if (!p) return "";
         const at = live.indexOf(id), next = byId[live[at + 1]], tm = day.t?.[id];
         const right = editMode ? `<div class="edit">${timeIn(`class="ttime" data-time="${id}" value="${esc(tm || "")}" aria-label="Orario di ${esc(p.n)}"`)}<button class="iconbtn danger" data-rm="${k}" aria-label="Rimuovi ${esc(p.n)}">${icon("Trash2")}</button></div>` : "";
-        const row = placeRow(p, { noDays: true, compact: true, noZone: true, right, day: d }).replace('<div class="meta">', `<div class="meta">${closedOn(p, d) ? closedPill(p) : ""}${tm ? `<span class="pill">${icon("Clock")} ${esc(tm)}</span>` : ""}`);
+        const row = placeRow(p, { noDays: true, compact: true, noZone: true, right, day: d }).replace('<div class="meta">', `<div class="meta">${closedOn(p, d) ? closedPill(p, d) : ""}${tm ? `<span class="pill">${icon("Clock")} ${esc(tm)}</span>` : ""}`);
         const fatto = day.f?.includes(id);
         return `<li data-k="${k}"${fatto ? ' class="done"' : ""}>${editMode ? `<span class="n grip" data-grip="${k}" style="background:${zona[p.z].colore}" aria-hidden="true">${icon("GripVertical")}</span>${at > 0 ? `<button class="sr" data-mv="${id}" data-to="${at - 1}">Sposta su: ${esc(p.n)}</button>` : ""}${at < live.length - 1 ? `<button class="sr" data-mv="${id}" data-to="${at + 1}">Sposta giù: ${esc(p.n)}</button>` : ""}` : fatto ? `<span class="n done" role="img" aria-label="Fatta">済</span>` : `<span class="n" style="background:${zona[p.z].colore}">${at + 1}</span>`}<div class="sw">${editMode ? "" : `<div class="swipebg">${icon("Trash2")} Togli</div>`}${row}</div>${next ? `<div class="hop">${hop(p, next)}</div>` : ""}</li>`;
       }).join("")}</ul>` : landsOn(d) ? `<div class="empty" style="margin-top:14px">Si atterra${landsOn(d).oraA ? " alle " + esc(landsOn(d).oraA) : ""}: il resto della giornata è vostro.<br><button class="btn small primary" id="add2" style="margin-top:10px">${icon("Plus")} Aggiungi tappe</button></div>`
@@ -1628,7 +1637,7 @@
         const other = dayOf(p.id).filter(x => x !== d);
         return placeRow(p, { noDays: true, compact: true, noZone: fz !== "all", day: d, right: `<span class="iconbtn" style="${inDay ? "background:var(--ok);color:#fff" : ""}">${icon(inDay ? "Check" : "Plus")}</span>` })
           .replace('class="place', `data-pick="${p.id}" class="place`).replace(/data-place="[^"]+"/, "")
-          .replace('<div class="meta">', `<div class="meta">${closedOn(p, d) ? closedPill(p) : ""}${other.length ? `<span class="pill">già il ${other.map(short).join(", ")}</span>` : ""}`);
+          .replace('<div class="meta">', `<div class="meta">${closedOn(p, d) ? closedPill(p, d) : ""}${other.length ? `<span class="pill">già il ${other.map(short).join(", ")}</span>` : ""}`);
       }).join("") + `<button class="btn addl" data-newl style="width:100%;margin-top:6px">${icon("Plus")} ${fq ? `Non c'è? Aggiungi «${esc($("#pk-q", el).value.trim())}»` : "Aggiungi un luogo che non è in lista"}</button>`;
     };
     openSheet(`
@@ -1647,7 +1656,7 @@
         const day = getDay(d); const id = it.dataset.pick; const k = day.i.indexOf(id);
         // eliminato intanto da un altro (il foglio era già aperto): niente tappa di un luogo che non c'è più
         if (k < 0 && (!byId[id] || byId[id].gone)) { toast("Intanto questo luogo è stato eliminato da un altro"); return draw(el); }
-        if (k >= 0) takeStop(d, id); else { day.i.push(id); markFresh(id); buzz(); if (closedOn(byId[id], d)) toast(`Attenzione: ${byId[id].n} è chiuso di ${byId[id].chiuso}`); }
+        if (k >= 0) takeStop(d, id); else { day.i.push(id); markFresh(id); buzz(); if (closedOn(byId[id], d)) toast(`Attenzione: ${byId[id].n} è chiuso ${closedTxt(byId[id], d)}`); }
         savePlan(); draw(el);
       };
     }, () => { if (dataVer !== v0 && location.hash.startsWith("#giorni")) keepScroll(render); });
@@ -4551,7 +4560,7 @@
         const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
         const { b, err } = B.readBackup(await f.text()); if (err) return toast(err);
         const k = B.counts(b), d = new Date(b.creato), when = isNaN(d) ? "senza data" : "del " + d.toLocaleString("it-IT", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
-        if (!await ask({ title: "Ripristinare questo backup?", text: `Backup ${when}${b.da ? ` (di ${b.da})` : ""}: ${backupTxt(k)}. Programma, spese, prenotazioni e luoghi tornano com'erano allora, per tutti e quattro. Quello che c'è adesso resta salvato qui e si può riavere.`, ok: "Ripristina", danger: true, icon: "RotateCcw" })) return;
+        if (!await ask({ title: "Ripristinare questo backup?", text: `Backup ${when}${b.da ? ` (di ${b.da})` : ""}: ${backupTxt(k)}. Programma, spese, prenotazioni e luoghi tornano com'erano allora, per tutti e quattro.${!k.tappe && B.counts(now()).tappe ? " Attenzione: in questo backup non ci sono tappe, quindi il programma di adesso si svuota." : ""} Quello che c'è adesso resta salvato qui e si può riavere.`, ok: "Ripristina", danger: true, icon: "RotateCcw" })) return;
         LS.set("preRestore", now()); applyBackup(B, b);
         closeSheet(); rerender(); buzz(); toast("Backup ripristinato ✓");
       };

@@ -946,6 +946,8 @@ main#view { will-change: auto; }
 .toast.out { opacity: 0; transform: translateY(10px) scale(.98); transition: opacity .22s, transform .22s; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
 @keyframes toast-time { to { transform: scaleX(0); } }
+/* dove c'è "+ Spesa" il messaggio sta sopra il pulsante: coprendolo, il tocco per aggiungere finiva su "Annulla" */
+body:not(.kb, .on-map):has(.fab:not([hidden])) .toast { bottom: calc(var(--nav-h) + 86px + env(safe-area-inset-bottom)); }
 :root[data-theme="dark"] .toast { background: rgba(58, 52, 47, .94); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast { background: rgba(58, 52, 47, .94); } }
 /* ——— animazioni: numeri che non ballano, card che si premono, pagine che scorrono ——— */
@@ -1180,3 +1182,16 @@ body.kb-up .sheetfoot { position: static !important; }
 .foglio .fth.xlth { background: linear-gradient(var(--c1) 0 13px, var(--c2) 13px 24px, var(--c3) 24px 31px, transparent 31px), repeating-linear-gradient(color-mix(in srgb, var(--c3) 45%, #fff) 0 6px, #fff 6px 8px); }
 .fsheets { margin: 8px 0 12px; }
 .fv-in img { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* caratteri molto grandi (Android, computer): le file di pulsanti vanno a capo invece di uscire dallo schermo o tagliare i nomi.
+   Le soglie sono in rem: con i caratteri normali non cambia niente */
+@media (max-width: 19rem) {
+  .dayact, .whos { grid-template-columns: repeat(2, 1fr); }
+  .ugrid { grid-template-columns: 1fr; }
+  .ucard, .whos button { min-width: 0; overflow-wrap: anywhere; }
+  .btn { white-space: normal; max-width: 100%; }
+  .catrow .nm { white-space: normal; overflow-wrap: anywhere; }
+  table.budget td { overflow-wrap: anywhere; }
+  .daycover { height: 260px; }
+  table.budget td:last-child { white-space: normal; min-width: 5em; padding-left: 8px; }
+}

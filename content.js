@@ -65,6 +65,7 @@ window.CONTATTI = [
   { t: "Ambulanza e vigili del fuoco", n: "119", d: "Emergenze mediche e incendi" },
   { t: "Japan Visitor Hotline (JNTO)", n: "+81 50 3816 2787", d: "24/7, in inglese: assistenza ai turisti, anche in caso di terremoti" },
   { t: "Ambasciata d'Italia a Tokyo", n: "+81 3 3453 5291", d: "2-5-4 Mita, Minato-ku" },
+  { t: "Ambasciata d'Italia, emergenze", n: "+81 90 3908 1006", d: "Cellulare per le urgenze fuori orario" },
   { t: "Unità di Crisi Farnesina", n: "+39 06 36225", d: "Emergenze per italiani all'estero, 24/7" },
 ];
 
@@ -75,7 +76,7 @@ window.GUIDE = {
     <h3>Shinkansen</h3>
     <p>Prenotate il posto (reserved) nei periodi affollati. Sulle linee Tokaido/Sanyo le valigie grandi (somma dei lati oltre 160 cm) richiedono il <b>posto con spazio bagagli</b> prenotato. Per le valigie si può usare il <b>takkyubin</b>, la spedizione bagagli in hotel (Yamato), che arriva in un giorno.</p>
     <h3>JR Pass</h3>
-    <p>Dal 2023 costa molto di più. Conviene solo con molti Shinkansen lunghi in pochi giorni. Fate il conto con il calcolatore ufficiale prima di comprarlo: spesso convengono biglietti singoli o pass regionali (Kansai, Hokuriku, Fuji-Hakone).</p>
+    <p>Costa molto: quello da 7 giorni comprato tramite agenzia è a <b>53.000 ¥</b> dal 1° ottobre 2026. Conviene solo con molti Shinkansen lunghi in pochi giorni. Fate il conto con il calcolatore ufficiale prima di comprarlo: spesso convengono biglietti singoli o pass regionali (Kansai, Hokuriku, Fuji-Hakone).</p>
     <h3>Consigli</h3>
     <ul>
       <li><b>Google Maps</b> è ottimo per i treni: orari, binari e uscite.</li>
@@ -101,6 +102,7 @@ window.GUIDE = {
     <ul>
       <li>Le carte sono accettate quasi ovunque nelle città. Templi, bancarelle e locali piccoli spesso accettano <b>solo contanti</b>.</li>
       <li><b>Prelievi</b>: gli ATM dei <b>7-Eleven</b> e di <b>Japan Post</b> accettano le carte estere. Alla domanda sulla conversione scegliete sempre di pagare <b>in yen</b>.</li>
+      <li><b>Tassa di soggiorno</b>: si paga a persona per notte, spesso in hotel. A Kyoto da 200 a 10.000 ¥ secondo il prezzo della camera, a Osaka fino a 500 ¥, a Tokyo 100 o 200 ¥, a Hakone 150 ¥ per le terme.</li>
       <li>Portate un <b>portamonete</b>: girano tante monete (fino a 500 ¥).</li>
       <li><b>Tax free</b>: dal 1° novembre 2026 è <b>a rimborso</b>. In negozio mostrate il passaporto e pagate il prezzo pieno (minimo 5.000 ¥ al giorno per negozio). In aeroporto passate il passaporto ai terminali <b>prima di consegnare le valigie</b>, con gli acquisti ancora con voi: poi arriva il rimborso. Vale entro 90 giorni dall'acquisto e non per quello che avete già consumato.</li>
       <li>⏰ <b>Al ritorno da Kansai</b> i terminali del tax free sono al 4° piano del Terminal 1, aperti 24 ore. Il volo è alle 9:00: se avete rimborsi da fare, mettete in conto del tempo in più prima del check-in.</li>
@@ -120,8 +122,9 @@ window.GUIDE = {
     <ul>
       <li><b>Prese</b>: tipo A/B a 100 V. Serve un <b>adattatore</b>: caricatori di telefoni e PC funzionano, piastre e phon italiani no.</li>
       <li><b>Internet</b>: un'<b>eSIM</b> dati (Ubigi, Airalo, Holafly…) installata prima di partire, oppure un pocket Wi-Fi da dividere in coppia.</li>
-      <li><b>Visit Japan Web</b>: compilate immigrazione e dogana online prima del volo e tenete i QR code pronti.</li>
-      <li><b>Farmaci</b>: alcuni farmaci da banco italiani con <b>pseudoefedrina</b> (per esempio certi antiraffreddore) sono vietati. Per i farmaci personali portate la ricetta.</li>
+      <li><b>Visit Japan Web</b>: compilate immigrazione e dogana online prima del volo e tenete il QR code pronto. Dal 2027 è attesa una domanda in più: se intendete rispettare le leggi giapponesi.</li>
+      <li><b>Power bank in aereo</b>: al massimo <b>2 a testa</b>, fino a <b>100 Wh</b> l'uno (circa 27.000 mAh). Solo nel bagaglio a mano, vicino al posto e non nella cappelliera. A bordo non si usano e non si ricaricano.</li>
+      <li><b>Farmaci</b>: alcuni farmaci da banco italiani con <b>pseudoefedrina</b> (per esempio certi antiraffreddore) sono vietati. Anche quelli con <b>codeina</b> non si possono portare senza permesso. Per i farmaci personali portate la ricetta.</li>
       <li><b>Konbini</b> (7-Eleven, Lawson, FamilyMart): colazioni, ATM, bagni, stampa, biglietti. La vostra salvezza.</li>
       <li><b>Bagni pubblici</b>: puliti e gratuiti, ma spesso senza salviette per le mani. Portate un fazzolettino di stoffa.</li>
       <li><b>Acqua</b> del rubinetto potabile ovunque.</li>
