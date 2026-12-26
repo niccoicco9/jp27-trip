@@ -137,7 +137,7 @@ export function tables(b, info) {
   const regola = p => info.prenota?.[p.id] || p.stato !== "aggiunto da voi" ? p.id
     : Object.keys(info.luoghi || {}).find(id => info.prenota?.[id] && nome(info.luoghi[id].n) === nome(p.n)) || p.id;
   const daPren = [...all.filter(p => p.pren && !p.out).map(p => ({ id: p.id, r: regola(p), n: p.n || p.id, z: p.z, gg: giorni(p.id) })),
-    ...(info.daPrenotare || []).map(p => ({ id: p.id, n: p.n, z: p.z, gg: p.giorno ? [p.giorno] : [], link: p.link }))]
+    ...(info.daPrenotare || []).map(p => ({ id: p.id, n: p.n, z: p.z, gg: p.luogo && giorni(p.luogo).length ? giorni(p.luogo) : p.giorno ? [p.giorno] : [], link: p.link }))]
     .map(p => ({ ...p, w: win(p.r || p.id, p.gg[0]), ok: booked.has(p.id) }))
     .sort((a, c) => a.ok - c.ok || (a.w?.entro || "9999").localeCompare(c.w?.entro || "9999") || (a.gg[0] || "9999").localeCompare(c.gg[0] || "9999") || zk(a) - zk(c));
   const prenota = [["Cosa", "Zona", "In programma", "Da quando", "Entro", "Si compra anche sul posto", "Prenotato", "Come", "Link"]];

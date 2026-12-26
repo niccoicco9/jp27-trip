@@ -1145,7 +1145,7 @@
     // alla partenza dall'Italia: si conta con la data italiana (con quella giapponese "Si parte!" uscirebbe alle 16 del giorno prima)
     const todayIT = fakeToday || new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
     const daysTo = Math.ceil((new Date((T.partenza || T.inizio) + "T00:00:00Z") - new Date(todayIT + "T00:00:00Z")) / 864e5);
-    const daysOf = p => p.giorno ? [p.giorno] : dayOf(p.id);   // DA_PRENOTARE (bus, treni) hanno il giorno scritto
+    const daysOf = bookDays;
     const firstDay = p => daysOf(p)[0] || "9999";
     // prima quelli da prenotare prima (scadenza più vicina), in fondo quelli già fatti
     const toBook = [...LUOGHI.filter(p => p.pren && !p.out), ...(window.DA_PRENOTARE || [])].sort((a, b) => booked.has(a.id) - booked.has(b.id) || bookBy(a).localeCompare(bookBy(b)) || firstDay(a).localeCompare(firstDay(b)) || zoneOrder[a.z] - zoneOrder[b.z]);
@@ -1200,7 +1200,7 @@
         ${bookList.length > 6 ? `<button class="btn small ghost" id="more" style="width:100%;margin-top:8px">Mostra tutti (${bookList.length})</button>` : ""}
       </div>`}
     `;
-    $$("#booklist .bkn").forEach(b => b.addEventListener("click", e => e.preventDefault()));   // il nome apre la scheda, non spunta
+    $$("#booklist .bkn").forEach(b => b.addEventListener("click", e => { e.preventDefault(); const p = !b.dataset.place && toBook.find(x => x.id === b.closest(".check").querySelector("[data-book]").dataset.book); if (p) openBook(p); }));   // il nome apre la scheda, non spunta
     $$("[data-book]").forEach(cb => cb.onchange = () => {
       cb.checked ? booked.add(cb.dataset.book) : booked.delete(cb.dataset.book);
       savePlan(); cb.closest(".check").classList.toggle("done", cb.checked);
@@ -1219,6 +1219,17 @@
   const bookUrl = p => p.link || `https://www.google.com/search?q=${encodeURIComponent(p.n + " official tickets booking")}`;
   // quando prenotare (data.js › PRENOTA): "da" apre le vendite, "entro" è l'ultimo giorno sicuro. Data di oggi in Italia
   const PREN = window.PRENOTA || {};
+  // DA_PRENOTARE: il giorno del luogo collegato (DisneySea) o quello scritto (bus, treni)
+  const bookDays = p => { const l = p.giorno && p.luogo ? dayOf(p.luogo) : []; return l.length ? l : p.giorno ? [p.giorno] : dayOf(p.id); };
+  // bus, treni e cose da fare non sono luoghi: il nome apre una scheda con quando e come
+  function openBook(p) {
+    const w = prenOf(p), q = !booked.has(p.id) && bookWhen(p), gg = bookDays(p);
+    openSheet(`<h2>${esc(p.n)}</h2><dl class="info">
+      ${q ? `<dt>Quando</dt><dd><b class="bkw ${q.cls}">${esc(cap1(q.txt))}</b></dd>` : ""}
+      ${w?.come ? `<dt>Come</dt><dd>${esc(w.come)}</dd>` : ""}
+      ${gg.length ? `<dt>In programma</dt><dd>${gg.map(d => fmtDay(d, { weekday: "short", day: "numeric", month: "short" })).join(", ")}</dd>` : ""}</dl>
+      <div class="btns"><button class="btn" data-close>Chiudi</button><a class="btn primary" href="${bookUrl(p)}" target="_blank" rel="noopener">${icon("ExternalLink")} ${p.link ? "Apri il sito" : "Cerca"}</a></div>`);
+  }
   const bookBy = p => bookWin(p)?.entro || "9999-12-31";
   // finestra di vendita di data.js riportata al giorno in programma: con "prima" le vendite aprono N giorni prima della
   // visita (si sposta con lei); in ogni caso "entro" non va oltre il giorno prima di andarci
@@ -1230,7 +1241,7 @@
   }
   function bookWin(p) {
     const w = prenOf(p); if (!w) return null;
-    const v = p.giorno || dayOf(p.id)[0]; if (!v) return w;
+    const v = bookDays(p)[0]; if (!v) return w;
     const add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
     let { da, entro } = w;
     if (w.prima > 0) { const span = Math.round((Date.parse(entro) - Date.parse(da)) / 864e5); da = add(v, -w.prima); entro = add(da, span); }
@@ -1248,7 +1259,7 @@
     const w = bookWin(p); if (!w) return null;
     const left = Math.round((new Date(w.entro + "T00:00:00Z") - new Date(today + "T00:00:00Z")) / 864e5);
     const fd = d => fmtDay(d, { day: "numeric", month: "short" });
-    if (left < 0) return { txt: `entro il ${fd(w.entro)}: controllate se c'è ancora posto`, cls: "late" };
+    if (left < 0) return { txt: w.fare ? `era entro il ${fd(w.entro)}` : `entro il ${fd(w.entro)}: controllate se c'è ancora posto`, cls: "late" };
     if (today >= w.da) return { txt: left === 0 ? "entro oggi" : left === 1 ? "entro domani" : `entro il ${fd(w.entro)} · ${left} giorni`, cls: left <= 14 ? "late" : "now" };
     return { txt: w.da === w.entro ? `il ${fd(w.da)}, appena apre` : `dal ${fd(w.da)} · entro il ${fd(w.entro)}`, cls: "" };
   }
